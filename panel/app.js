@@ -2,7 +2,24 @@ import {
   getBridgeStatus,
   applyPresetToTimeline,
   fetchMacroSource,
+  getCaptionEnv,
+  uploadCaptionMedia,
+  createCaptionJob,
+  listCaptionJobs,
+  rebuildCaptionJob,
+  cancelCaptionJob,
+  applyCaptionJob,
+  fetchCaptionArtifactText,
+  subscribeCaptionJob,
 } from "/bridge/workflow_integration.js";
+
+const DEFAULT_STAGE_WORDS = [
+  { word: "Halo", start: 0.12, end: 0.45 },
+  { word: "semua,", start: 0.48, end: 0.85 },
+  { word: "auto", start: 0.9, end: 1.2 },
+  { word: "caption", start: 1.22, end: 1.65 },
+  { word: "FlowFX!", start: 1.68, end: 2.2 },
+];
 
 const state = {
   manifest: null,
@@ -11,9 +28,30 @@ const state = {
   search: "",
   selectedId: null,
   bridge: null,
+  caption: {
+    env: null,
+    envLoaded: false,
+    sourceMode: "file",
+    uploadedFilePath: null,
+    uploadedFileName: null,
+    preset: "pop-highlight",
+    aspect: "16:9",
+    highlightColor: "#f59e0b",
+    maxWordsPerCue: 4,
+    language: "auto",
+    model: "small",
+    jobs: [],
+    activeJob: null,
+    unsubscribe: null,
+    playingPreview: false,
+    previewTimer: null,
+    previewWordIdx: 1,
+    rebuildTimer: null,
+  },
 };
 
 const els = {
+  panelShell: document.getElementById("panel-shell"),
   bridgeDot: document.getElementById("bridge-dot"),
   bridgeLabel: document.getElementById("bridge-label"),
   tabs: document.getElementById("module-tabs"),
@@ -45,7 +83,91 @@ const els = {
   macroPath: document.getElementById("macro-path"),
   closeModalBtn: document.getElementById("close-modal-btn"),
   copyMacroBtn: document.getElementById("copy-macro-btn"),
+  // Caption workbench elements
+  capStageFrame: document.getElementById("caption-stage-frame"),
+  capStageTc: document.getElementById("caption-stage-tc"),
+  capPreviewLine: document.getElementById("caption-preview-line"),
+  capPlayToggle: document.getElementById("caption-play-toggle"),
+  capAspectHint: document.getElementById("caption-aspect-hint"),
+  capStylePicker: document.getElementById("caption-style-picker"),
+  capColorSwatches: document.getElementById("caption-color-swatches"),
+  capMaxWords: document.getElementById("caption-max-words"),
+  capMaxWordsVal: document.getElementById("caption-max-words-val"),
+  capEnvStrip: document.getElementById("caption-env-strip"),
+  capEnvHint: document.getElementById("caption-env-hint"),
+  capRefreshEnvBtn: document.getElementById("caption-refresh-env-btn"),
+  capFileSource: document.getElementById("caption-file-source"),
+  capResolveSource: document.getElementById("caption-resolve-source"),
+  capFileInput: document.getElementById("caption-file-input"),
+  capFileStatus: document.getElementById("caption-file-status"),
+  capLanguage: document.getElementById("caption-language"),
+  capModel: document.getElementById("caption-model"),
+  capGenerateBtn: document.getElementById("caption-generate-btn"),
+  capSampleBtn: document.getElementById("caption-sample-btn"),
+  capProgressBlock: document.getElementById("caption-progress-block"),
+  capProgressMsg: document.getElementById("caption-progress-msg"),
+  capProgressPct: document.getElementById("caption-progress-pct"),
+  capProgressBar: document.getElementById("caption-progress-bar"),
+  capProgressFill: document.getElementById("caption-progress-fill"),
+  capJobMeta: document.getElementById("caption-job-meta"),
+  capCancelBtn: document.getElementById("caption-cancel-btn"),
+  capCueCount: document.getElementById("caption-cue-count"),
+  capErrorState: document.getElementById("caption-error-state"),
+  capEmptyState: document.getElementById("caption-empty-state"),
+  capCueList: document.getElementById("caption-cue-list"),
+  capExportBar: document.getElementById("caption-export-bar"),
+  capApplyBtn: document.getElementById("caption-apply-btn"),
+  capViewSettingBtn: document.getElementById("caption-view-setting-btn"),
+  capDlSetting: document.getElementById("caption-dl-setting"),
+  capDlSrt: document.getElementById("caption-dl-srt"),
+  capActionFeedback: document.getElementById("caption-action-feedback"),
+  capQueueBlock: document.getElementById("caption-queue-block"),
+  capQueueCount: document.getElementById("caption-queue-count"),
+  capQueueList: document.getElementById("caption-queue-list"),
 };
+
+function escapeHtml(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatShortTime(sec) {
+  const s = Math.max(0, Number(sec || 0));
+  const mins = Math.floor(s / 60);
+  const rem = (s % 60).toFixed(2).padStart(5, "0");
+  return `${String(mins).padStart(2, "0")}:${rem}`;
+}
+
+function renderMotionPreviewMarkup(item) {
+  const arch = item.previewArchetype;
+  const title = escapeHtml(item.sampleText || item.name);
+  const sub = escapeHtml(item.subtitleText || "");
+  const animClass = `anim-${item.previewAnim || "pop-title"}`;
+
+  if (arch === "title-pop" || arch === "title-hook") {
+    return `<div class="motion-stage"><div class="mg-el mg-${arch} ${animClass}">${title}</div></div>`;
+  }
+  if (arch === "title-split") {
+    return `<div class="motion-stage"><div class="mg-el mg-title-split ${animClass}"><strong>${title}</strong><span>${sub}</span></div></div>`;
+  }
+  if (arch && arch.startsWith("lower-third-")) {
+    return `<div class="motion-stage"><div class="mg-el mg-lower-third mg-${arch} ${animClass}"><strong>${title}</strong><span>${sub}</span></div></div>`;
+  }
+  if (arch && arch.startsWith("callout-")) {
+    return `<div class="motion-stage"><div class="mg-el mg-callout mg-${arch} ${animClass}"><strong>${title}</strong>${sub ? `<span>${sub}</span>` : ""}</div></div>`;
+  }
+  if (arch && arch.startsWith("badge-")) {
+    return `<div class="motion-stage"><div class="mg-el mg-badge mg-${arch} ${animClass}">${title}</div></div>`;
+  }
+  if (arch && arch.startsWith("progress-")) {
+    const labelMarkup = arch === "progress-step" ? `<span class="mg-progress-label">${title}</span>` : "";
+    return `<div class="motion-stage"><div class="mg-progress-wrap mg-${arch}">${labelMarkup}<div class="mg-progress-track"><div class="mg-progress-fill ${animClass}"></div></div></div></div>`;
+  }
+  return `<div class="preview-clip ${animClass}">CLIP</div>`;
+}
 
 function getModuleItems() {
   if (!state.manifest) return [];
@@ -124,14 +246,27 @@ function renderInspector() {
 function render() {
   const isPhase2 = state.activeModule === "caption";
   const isPhase3 = state.activeModule === "roto";
-  const isRoadmap = isPhase2 || isPhase3;
+  const isCustomPanel = isPhase2 || isPhase3;
 
-  els.toolbar.hidden = isRoadmap;
-  els.inspector.hidden = isRoadmap;
+  els.panelShell.classList.toggle("wide-workbench", isPhase2);
+  els.toolbar.hidden = isCustomPanel;
+  els.inspector.hidden = isCustomPanel;
   els.phase2Panel.hidden = !isPhase2;
   els.phase3Panel.hidden = !isPhase3;
 
-  if (isRoadmap) {
+  if (isPhase2) {
+    els.presetGrid.innerHTML = "";
+    els.emptyState.hidden = true;
+    if (!state.caption.envLoaded) {
+      refreshCaptionEnvironment();
+    }
+    renderCaptionWorkbench();
+    return;
+  }
+
+  stopCaptionPreviewLoop();
+
+  if (isPhase3) {
     els.presetGrid.innerHTML = "";
     els.emptyState.hidden = true;
     return;
@@ -169,13 +304,16 @@ function render() {
     card.type = "button";
     card.className = `preset-card${item.id === state.selectedId ? " selected" : ""}`;
     card.setAttribute("aria-pressed", String(item.id === state.selectedId));
+    const stageContent =
+      item.module === "motion"
+        ? renderMotionPreviewMarkup(item)
+        : `<div class="preview-clip anim-${item.previewAnim || "pull-in"}">CLIP</div>`;
+
     card.innerHTML = `
-      <div class="preview-stage">
-        <div class="preview-clip anim-${item.previewAnim || "pull-in"}">CLIP</div>
-      </div>
-      <div class="card-title">${item.name}</div>
+      <div class="preview-stage">${stageContent}</div>
+      <div class="card-title">${escapeHtml(item.name)}</div>
       <div class="card-meta">
-        <span>${item.category} · ${item.format}</span>
+        <span>${escapeHtml(item.category)} | ${escapeHtml(item.format)}</span>
         <span class="card-dur">${Number(item.defaultDurationSec).toFixed(2)}s</span>
       </div>
     `;
@@ -187,6 +325,349 @@ function render() {
   }
 
   renderInspector();
+}
+
+// Caption workbench rendering and interactions
+function getPreviewCueWords() {
+  const job = state.caption.activeJob;
+  if (job && Array.isArray(job.cues) && job.cues.length > 0) {
+    const allTokens = [];
+    for (const cue of job.cues) {
+      const tokens = String(cue.text || "").trim().split(/\s+/).filter(Boolean);
+      const span = Math.max(0.1, Number(cue.end || 1) - Number(cue.start || 0));
+      const step = tokens.length > 0 ? span / tokens.length : span;
+      tokens.forEach((word, idx) => {
+        allTokens.push({
+          word,
+          start: Number(cue.start || 0) + idx * step,
+          cueText: cue.text,
+          cueWords: tokens,
+          wordInCue: idx,
+        });
+      });
+    }
+    if (allTokens.length > 0) return allTokens;
+  }
+
+  return DEFAULT_STAGE_WORDS.map((w, idx) => ({
+    word: w.word,
+    start: w.start,
+    cueWords: DEFAULT_STAGE_WORDS.map((d) => d.word),
+    wordInCue: idx,
+  }));
+}
+
+function renderCaptionStage() {
+  const cap = state.caption;
+  els.capStageFrame.classList.toggle("aspect-16-9", cap.aspect === "16:9");
+  els.capStageFrame.classList.toggle("aspect-9-16", cap.aspect === "9:16");
+  els.capAspectHint.textContent =
+    cap.aspect === "9:16" ? "9:16 Reels, max 16 chars" : "16:9 landscape, max 28 chars";
+
+  els.capPreviewLine.className = `caption-preview-line preset-${cap.preset}`;
+  els.capPreviewLine.style.setProperty("--cap-hl", cap.highlightColor);
+
+  const tokens = getPreviewCueWords();
+  const safeIdx = cap.previewWordIdx % tokens.length;
+  const current = tokens[safeIdx];
+  els.capStageTc.textContent = formatShortTime(current.start);
+
+  els.capPreviewLine.innerHTML = current.cueWords
+    .map((word, idx) => {
+      const cls =
+        cap.preset === "minimal-clean"
+          ? "cap-word"
+          : idx === current.wordInCue
+            ? "cap-word active"
+            : cap.preset === "karaoke" && idx > current.wordInCue
+              ? "cap-word upcoming"
+              : "cap-word";
+      return `<span class="${cls}">${escapeHtml(word)}</span>`;
+    })
+    .join("");
+
+  els.capPlayToggle.textContent = cap.playingPreview ? "Pause preview" : "Play preview";
+  els.capPlayToggle.setAttribute("aria-pressed", String(cap.playingPreview));
+}
+
+function stopCaptionPreviewLoop() {
+  state.caption.playingPreview = false;
+  if (state.caption.previewTimer) {
+    clearInterval(state.caption.previewTimer);
+    state.caption.previewTimer = null;
+  }
+  if (els.capPlayToggle) {
+    els.capPlayToggle.textContent = "Play preview";
+    els.capPlayToggle.setAttribute("aria-pressed", "false");
+  }
+}
+
+function toggleCaptionPreviewLoop() {
+  if (state.caption.playingPreview) {
+    stopCaptionPreviewLoop();
+    return;
+  }
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion) {
+    state.caption.previewWordIdx += 1;
+    renderCaptionStage();
+    els.capActionFeedback.textContent = "Reduced motion active: stepped preview forward one word.";
+    return;
+  }
+
+  state.caption.playingPreview = true;
+  renderCaptionStage();
+  state.caption.previewTimer = setInterval(() => {
+    state.caption.previewWordIdx += 1;
+    renderCaptionStage();
+  }, 420);
+}
+
+function renderCaptionEnv() {
+  const env = state.caption.env;
+  if (!env) return;
+
+  const items = [
+    { label: `FFmpeg: ${env.ffmpegAvailable ? "OK" : "Missing"}`, ok: env.ffmpegAvailable },
+    { label: `Python: ${env.pythonAvailable ? env.pythonVersion : "Not found"}`, ok: env.pythonAvailable },
+    { label: `Whisper: ${env.fasterWhisperAvailable ? "Installed" : "Not installed"}`, ok: env.fasterWhisperAvailable },
+    { label: `Device: ${env.cudaAvailable ? env.gpuName || "CUDA" : env.gpuName ? `${env.gpuName} (CPU fallback)` : "CPU"}`, ok: env.cudaAvailable },
+  ];
+
+  els.capEnvStrip.innerHTML = items
+    .map((item) => `<span class="env-item ${item.ok ? "ok" : "warn"}">${escapeHtml(item.label)}</span>`)
+    .join("");
+
+  if (!env.fasterWhisperAvailable && env.installHint) {
+    els.capEnvHint.hidden = false;
+    els.capEnvHint.textContent = env.installHint;
+  } else {
+    els.capEnvHint.hidden = true;
+  }
+}
+
+function renderCaptionWorkbench() {
+  const cap = state.caption;
+  renderCaptionStage();
+  renderCaptionEnv();
+
+  // Sync style, aspect, swatch, source buttons
+  for (const btn of els.capStylePicker.querySelectorAll(".style-choice")) {
+    const active = btn.dataset.preset === cap.preset;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  }
+  for (const btn of els.phase2Panel.querySelectorAll("[data-aspect]")) {
+    const active = btn.dataset.aspect === cap.aspect;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  }
+  for (const btn of els.capColorSwatches.querySelectorAll(".swatch-btn")) {
+    const active = btn.dataset.color === cap.highlightColor;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  }
+  for (const btn of els.phase2Panel.querySelectorAll("[data-source]")) {
+    const active = btn.dataset.source === cap.sourceMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  }
+
+  els.capFileSource.hidden = cap.sourceMode !== "file";
+  els.capResolveSource.hidden = cap.sourceMode !== "resolve";
+  els.capMaxWords.value = String(cap.maxWordsPerCue);
+  els.capMaxWordsVal.textContent = String(cap.maxWordsPerCue);
+
+  const job = cap.activeJob;
+  const isRunning = job && (job.status === "queued" || job.status === "running");
+
+  els.capProgressBlock.hidden = !job;
+  if (job) {
+    els.capProgressMsg.textContent = job.message || job.stage;
+    els.capProgressPct.textContent = `${job.percent ?? 0}%`;
+    els.capProgressBar.setAttribute("aria-valuenow", String(job.percent ?? 0));
+    els.capProgressFill.style.width = `${job.percent ?? 0}%`;
+    els.capJobMeta.textContent = `${job.sourceName}${job.isSample ? " (Sample)" : ""}`;
+    els.capCancelBtn.hidden = !isRunning;
+  }
+
+  // Error, empty, and cue list states
+  if (job && job.status === "failed") {
+    els.capErrorState.hidden = false;
+    els.capErrorState.textContent = `Caption job failed: ${job.error || "Unknown error"}`;
+    els.capEmptyState.hidden = true;
+    els.capCueList.hidden = true;
+    els.capExportBar.hidden = true;
+    els.capCueCount.textContent = "0 cues";
+  } else if (job && job.status === "completed" && Array.isArray(job.cues) && job.cues.length > 0) {
+    els.capErrorState.hidden = true;
+    els.capEmptyState.hidden = true;
+    els.capCueList.hidden = false;
+    els.capExportBar.hidden = false;
+    els.capCueCount.textContent = `${job.cues.length} cues${job.isSample ? " (sample)" : ""}`;
+
+    els.capDlSetting.href = job.artifacts.downloadSettingUrl;
+    els.capDlSetting.download = job.artifacts.settingFile;
+    els.capDlSrt.href = job.artifacts.downloadSrtUrl;
+    els.capDlSrt.download = job.artifacts.srtFile;
+
+    renderCueInputs(job);
+  } else {
+    els.capErrorState.hidden = true;
+    els.capEmptyState.hidden = Boolean(isRunning);
+    els.capCueList.hidden = true;
+    els.capExportBar.hidden = true;
+    els.capCueCount.textContent = "0 cues";
+  }
+
+  // Recent jobs queue list
+  els.capQueueBlock.hidden = cap.jobs.length === 0;
+  els.capQueueCount.textContent = String(cap.jobs.length);
+  els.capQueueList.innerHTML = "";
+  for (const item of cap.jobs) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = `job-row${job && item.id === job.id ? " active" : ""}`;
+    row.innerHTML = `
+      <span>${escapeHtml(item.sourceName)} (${escapeHtml(item.preset)})</span>
+      <span class="job-status ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
+    `;
+    row.addEventListener("click", () => {
+      selectCaptionJob(item);
+    });
+    els.capQueueList.appendChild(row);
+  }
+}
+
+function renderCueInputs(job) {
+  els.capCueList.innerHTML = "";
+  job.cues.forEach((cue, idx) => {
+    const row = document.createElement("div");
+    row.className = "cue-row";
+
+    const time = document.createElement("span");
+    time.className = "cue-time";
+    time.textContent = `${formatShortTime(cue.start)}-${formatShortTime(cue.end)}`;
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "cue-input";
+    input.value = cue.text;
+    input.setAttribute("aria-label", `Caption cue ${idx + 1} text`);
+    input.addEventListener("input", () => {
+      job.cues[idx].text = input.value;
+      renderCaptionStage();
+      scheduleCaptionRebuild({ cues: job.cues });
+    });
+
+    row.appendChild(time);
+    row.appendChild(input);
+    els.capCueList.appendChild(row);
+  });
+}
+
+function upsertJobInList(snapshot) {
+  const list = state.caption.jobs;
+  const idx = list.findIndex((j) => j.id === snapshot.id);
+  if (idx >= 0) {
+    list[idx] = snapshot;
+  } else {
+    list.unshift(snapshot);
+  }
+}
+
+function selectCaptionJob(job) {
+  if (state.caption.unsubscribe) {
+    state.caption.unsubscribe();
+    state.caption.unsubscribe = null;
+  }
+  state.caption.activeJob = job;
+  state.caption.preset = job.preset || state.caption.preset;
+  state.caption.aspect = job.aspect || state.caption.aspect;
+  state.caption.highlightColor = job.highlightColor || state.caption.highlightColor;
+  state.caption.maxWordsPerCue = job.maxWordsPerCue || state.caption.maxWordsPerCue;
+  state.caption.previewWordIdx = 0;
+
+  if (job.status === "queued" || job.status === "running") {
+    state.caption.unsubscribe = subscribeCaptionJob(
+      job.id,
+      (snapshot) => {
+        upsertJobInList(snapshot);
+        state.caption.activeJob = snapshot;
+        renderCaptionWorkbench();
+      },
+      (err) => {
+        els.capActionFeedback.textContent = `Stream error: ${err.message}`;
+      }
+    );
+  }
+  renderCaptionWorkbench();
+}
+
+function scheduleCaptionRebuild(patch) {
+  const job = state.caption.activeJob;
+  if (!job || job.status !== "completed") return;
+
+  if (state.caption.rebuildTimer) {
+    clearTimeout(state.caption.rebuildTimer);
+  }
+  state.caption.rebuildTimer = setTimeout(async () => {
+    try {
+      const updated = await rebuildCaptionJob(job.id, patch);
+      upsertJobInList(updated);
+      state.caption.activeJob = updated;
+      els.capActionFeedback.textContent = `Rebuilt ${updated.artifacts.settingFile} (${updated.cues.length} cues).`;
+      renderCaptionWorkbench();
+    } catch (err) {
+      els.capActionFeedback.textContent = `Rebuild error: ${err.message}`;
+    }
+  }, 180);
+}
+
+async function refreshCaptionEnvironment() {
+  try {
+    const [env, jobs] = await Promise.all([getCaptionEnv(), listCaptionJobs()]);
+    state.caption.env = env;
+    state.caption.envLoaded = true;
+    state.caption.jobs = jobs;
+    if (!state.caption.activeJob && jobs.length > 0) {
+      state.caption.activeJob = jobs[0];
+    }
+    renderCaptionWorkbench();
+  } catch (err) {
+    els.capEnvStrip.innerHTML = `<span class="env-item warn">Probe error: ${escapeHtml(err.message)}</span>`;
+  }
+}
+
+async function startCaptionJob(sourceMode) {
+  const cap = state.caption;
+  els.capActionFeedback.textContent = "";
+
+  if (sourceMode === "file" && !cap.uploadedFilePath) {
+    els.capErrorState.hidden = false;
+    els.capErrorState.textContent = "Choose a local audio or video file first, or click Run Sample Preview.";
+    return;
+  }
+
+  try {
+    els.capErrorState.hidden = true;
+    const job = await createCaptionJob({
+      sourceMode,
+      filePath: sourceMode === "file" ? cap.uploadedFilePath : null,
+      language: cap.language,
+      model: cap.model,
+      preset: cap.preset,
+      aspect: cap.aspect,
+      highlightColor: cap.highlightColor,
+      maxWordsPerCue: cap.maxWordsPerCue,
+      fps: Number(state.bridge?.fps || 24),
+    });
+    upsertJobInList(job);
+    selectCaptionJob(job);
+  } catch (err) {
+    els.capErrorState.hidden = false;
+    els.capErrorState.textContent = `Could not start caption job: ${err.message}`;
+  }
 }
 
 async function init() {
@@ -267,7 +748,11 @@ els.viewMacroBtn.addEventListener("click", async () => {
 
 els.closeModalBtn.addEventListener("click", () => {
   els.macroModal.hidden = true;
-  els.viewMacroBtn.focus();
+  if (state.activeModule === "caption") {
+    els.capViewSettingBtn.focus();
+  } else {
+    els.viewMacroBtn.focus();
+  }
 });
 
 els.copyMacroBtn.addEventListener("click", async () => {
@@ -308,6 +793,131 @@ els.applyBtn.addEventListener("click", async () => {
   }
 });
 
+// Caption workbench event wiring
+els.phase2Panel.addEventListener("click", (e) => {
+  const aspectBtn = e.target.closest("[data-aspect]");
+  if (aspectBtn) {
+    state.caption.aspect = aspectBtn.dataset.aspect;
+    state.caption.maxWordsPerCue = state.caption.aspect === "9:16" ? 3 : 4;
+    renderCaptionWorkbench();
+    scheduleCaptionRebuild({
+      aspect: state.caption.aspect,
+      maxWordsPerCue: state.caption.maxWordsPerCue,
+    });
+    return;
+  }
+
+  const sourceBtn = e.target.closest("[data-source]");
+  if (sourceBtn) {
+    state.caption.sourceMode = sourceBtn.dataset.source;
+    renderCaptionWorkbench();
+    return;
+  }
+});
+
+els.capPlayToggle.addEventListener("click", toggleCaptionPreviewLoop);
+
+els.capStylePicker.addEventListener("click", (e) => {
+  const btn = e.target.closest(".style-choice");
+  if (!btn) return;
+  state.caption.preset = btn.dataset.preset;
+  renderCaptionWorkbench();
+  scheduleCaptionRebuild({ preset: state.caption.preset });
+});
+
+els.capColorSwatches.addEventListener("click", (e) => {
+  const btn = e.target.closest(".swatch-btn");
+  if (!btn) return;
+  state.caption.highlightColor = btn.dataset.color;
+  renderCaptionWorkbench();
+  scheduleCaptionRebuild({ highlightColor: state.caption.highlightColor });
+});
+
+els.capMaxWords.addEventListener("input", (e) => {
+  state.caption.maxWordsPerCue = Number(e.target.value);
+  els.capMaxWordsVal.textContent = String(state.caption.maxWordsPerCue);
+  scheduleCaptionRebuild({ maxWordsPerCue: state.caption.maxWordsPerCue });
+});
+
+els.capLanguage.addEventListener("change", (e) => {
+  state.caption.language = e.target.value;
+});
+
+els.capModel.addEventListener("change", (e) => {
+  state.caption.model = e.target.value;
+});
+
+els.capRefreshEnvBtn.addEventListener("click", refreshCaptionEnvironment);
+
+els.capFileInput.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  els.capFileStatus.textContent = `Uploading ${file.name}...`;
+  els.capErrorState.hidden = true;
+  try {
+    const uploaded = await uploadCaptionMedia(file);
+    state.caption.uploadedFilePath = uploaded.filePath;
+    state.caption.uploadedFileName = file.name;
+    const kb = (uploaded.sizeBytes / 1024).toFixed(1);
+    els.capFileStatus.textContent = `Ready: ${file.name} (${kb} KB)`;
+  } catch (err) {
+    state.caption.uploadedFilePath = null;
+    els.capFileStatus.textContent = "Upload failed.";
+    els.capErrorState.hidden = false;
+    els.capErrorState.textContent = err.message;
+  }
+});
+
+els.capGenerateBtn.addEventListener("click", () => startCaptionJob(state.caption.sourceMode));
+els.capSampleBtn.addEventListener("click", () => startCaptionJob("sample"));
+
+els.capCancelBtn.addEventListener("click", async () => {
+  const job = state.caption.activeJob;
+  if (!job) return;
+  try {
+    const updated = await cancelCaptionJob(job.id);
+    upsertJobInList(updated);
+    state.caption.activeJob = updated;
+    renderCaptionWorkbench();
+  } catch (err) {
+    els.capActionFeedback.textContent = `Cancel error: ${err.message}`;
+  }
+});
+
+els.capViewSettingBtn.addEventListener("click", async () => {
+  const job = state.caption.activeJob;
+  if (!job || !job.artifacts) return;
+  try {
+    const code = await fetchCaptionArtifactText(job.id, "setting");
+    els.macroModalTitle.textContent = `Caption Macro (${job.preset}, ${job.aspect})`;
+    els.macroPath.textContent = job.artifacts.settingFile;
+    els.macroCode.textContent = code;
+    els.macroModal.hidden = false;
+    els.closeModalBtn.focus();
+  } catch (err) {
+    els.capActionFeedback.textContent = `View error: ${err.message}`;
+  }
+});
+
+els.capApplyBtn.addEventListener("click", async () => {
+  const job = state.caption.activeJob;
+  if (!job) return;
+  els.capApplyBtn.disabled = true;
+  els.capActionFeedback.textContent = "Applying caption macro...";
+  try {
+    const res = await applyCaptionJob(job.id);
+    if (res.mode === "resolve") {
+      els.capActionFeedback.textContent = res.data.actionNote || `Applied at ${res.data.insertedAt}`;
+    } else {
+      els.capActionFeedback.textContent = `[Preview] ${res.data.message}`;
+    }
+  } catch (err) {
+    els.capActionFeedback.textContent = `Apply error: ${err.message}`;
+  } finally {
+    els.capApplyBtn.disabled = false;
+  }
+});
+
 // Keyboard shortcuts: Ctrl+K for search, Escape to close modal or clear search
 document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -319,7 +929,11 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Escape") {
     if (!els.macroModal.hidden) {
       els.macroModal.hidden = true;
-      els.viewMacroBtn.focus();
+      if (state.activeModule === "caption") {
+        els.capViewSettingBtn.focus();
+      } else {
+        els.viewMacroBtn.focus();
+      }
     } else if (document.activeElement === els.searchInput && state.search) {
       state.search = "";
       els.searchInput.value = "";

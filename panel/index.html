@@ -8,11 +8,11 @@
   </head>
   <body>
     <div class="workspace-shell">
-      <aside class="panel-shell" aria-label="FlowFX Studio Panel">
+      <aside class="panel-shell" id="panel-shell" aria-label="FlowFX Studio Panel">
         <header class="panel-header">
           <div class="brand-group">
             <h1 class="brand-title">FlowFX</h1>
-            <span class="version-badge">v0.1 MVP</span>
+            <span class="version-badge">v0.2 Phase 2</span>
           </div>
           <div class="status-pill" id="bridge-status" aria-live="polite">
             <span class="status-dot" id="bridge-dot" aria-hidden="true"></span>
@@ -54,30 +54,176 @@
 
           <div class="preset-grid" id="preset-grid" aria-label="Available presets"></div>
 
-          <section class="roadmap-panel" id="phase2-panel" hidden aria-labelledby="caption-heading">
-            <div class="roadmap-head">
-              <h2 id="caption-heading">Auto Caption (Whisper Local)</h2>
-              <span class="phase-tag phase-2">PHASE 2</span>
+          <section class="caption-workbench" id="phase2-panel" hidden aria-labelledby="caption-heading">
+            <div class="caption-col-stage">
+              <div class="caption-stage-bar">
+                <h2 class="section-heading" id="caption-heading">Auto Caption Workbench</h2>
+                <div class="stage-controls" role="group" aria-label="Preview framing and playback">
+                  <button type="button" class="seg-btn active" data-aspect="16:9" aria-pressed="true">16:9</button>
+                  <button type="button" class="seg-btn" data-aspect="9:16" aria-pressed="false">9:16</button>
+                  <button type="button" class="seg-btn" id="caption-play-toggle" aria-pressed="false">Play preview</button>
+                </div>
+              </div>
+
+              <div class="caption-stage-frame aspect-16-9" id="caption-stage-frame">
+                <div class="stage-safe-zone" aria-hidden="true"></div>
+                <div class="stage-timecode" id="caption-stage-tc">00:00.12</div>
+                <div class="caption-preview-line preset-pop-highlight" id="caption-preview-line" aria-live="off"></div>
+              </div>
+
+              <div class="caption-block">
+                <div class="block-header">
+                  <span class="field-heading">Caption style</span>
+                  <span class="mono-meta" id="caption-aspect-hint">16:9 landscape, max 28 chars</span>
+                </div>
+                <div class="style-picker" id="caption-style-picker" role="group" aria-label="Caption animation preset">
+                  <button type="button" class="style-choice active" data-preset="pop-highlight" aria-pressed="true">
+                    <span class="specimen specimen-pop">AUTO <mark>POP</mark></span>
+                    <span class="style-name">Pop Highlight</span>
+                  </button>
+                  <button type="button" class="style-choice" data-preset="karaoke" aria-pressed="false">
+                    <span class="specimen specimen-karaoke">word <span>sweep</span> next</span>
+                    <span class="style-name">Karaoke</span>
+                  </button>
+                  <button type="button" class="style-choice" data-preset="minimal-clean" aria-pressed="false">
+                    <span class="specimen specimen-minimal">Clean lower subtitle</span>
+                    <span class="style-name">Minimal Clean</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="caption-inline-settings">
+                <div class="inline-setting">
+                  <span class="field-heading">Highlight color</span>
+                  <div class="swatch-row" id="caption-color-swatches" role="group" aria-label="Highlight color">
+                    <button type="button" class="swatch-btn active" data-color="#f59e0b" aria-label="Amber #f59e0b" aria-pressed="true" style="--swatch:#f59e0b"></button>
+                    <button type="button" class="swatch-btn" data-color="#14b8a6" aria-label="Teal #14b8a6" aria-pressed="false" style="--swatch:#14b8a6"></button>
+                    <button type="button" class="swatch-btn" data-color="#f87171" aria-label="Coral #f87171" aria-pressed="false" style="--swatch:#f87171"></button>
+                    <button type="button" class="swatch-btn" data-color="#f1f4f9" aria-label="White #f1f4f9" aria-pressed="false" style="--swatch:#f1f4f9"></button>
+                  </div>
+                </div>
+                <div class="inline-setting">
+                  <label for="caption-max-words" class="field-heading">
+                    Words per cue: <strong id="caption-max-words-val">4</strong>
+                  </label>
+                  <input id="caption-max-words" type="range" min="2" max="6" step="1" value="4" />
+                </div>
+              </div>
+
+              <div class="caption-block">
+                <div class="block-header">
+                  <span class="field-heading">Local worker readiness</span>
+                  <button type="button" class="link-btn" id="caption-refresh-env-btn">Re-check</button>
+                </div>
+                <div class="env-strip" id="caption-env-strip" aria-live="polite">
+                  <span class="env-item">Probing FFmpeg, Python, and GPU...</span>
+                </div>
+                <p class="env-hint" id="caption-env-hint" hidden></p>
+              </div>
             </div>
-            <p class="roadmap-desc">
-              Planned local transcription worker using faster-whisper (Indonesian and English word-level timestamps)
-              to generate editable Fusion Text+ tracks directly on your Resolve timeline.
-            </p>
-            <div class="spec-list">
-              <div class="spec-row">
-                <span class="spec-label">SOURCE AUDIO</span>
-                <span class="spec-val">Timeline Track A1 (Selected In/Out)</span>
+
+            <div class="caption-col-work">
+              <div class="caption-block caption-block-top">
+                <div class="block-header">
+                  <span class="field-heading">Audio source</span>
+                  <div class="source-toggle" role="group" aria-label="Audio source mode">
+                    <button type="button" class="seg-btn active" data-source="file" aria-pressed="true">Local file</button>
+                    <button type="button" class="seg-btn" data-source="resolve" aria-pressed="false">Resolve timeline</button>
+                  </div>
+                </div>
+
+                <div class="source-file-row" id="caption-file-source">
+                  <label for="caption-file-input" class="file-picker-label">
+                    Choose audio or video (.mp4, .mov, .wav, .mp3)
+                  </label>
+                  <input
+                    id="caption-file-input"
+                    type="file"
+                    accept=".mp4,.mov,.mkv,.webm,.wav,.mp3,.m4a,.flac,.ogg,audio/*,video/*"
+                  />
+                  <p class="field-note" id="caption-file-status">No local file uploaded yet.</p>
+                </div>
+
+                <div class="source-resolve-row" id="caption-resolve-source" hidden>
+                  <p class="field-note" id="caption-resolve-note">
+                    Extracts audio from active Resolve timeline Track A1 (respecting Mark In/Out when set).
+                  </p>
+                </div>
+
+                <div class="caption-select-grid">
+                  <div class="select-field">
+                    <label for="caption-language" class="field-heading">Language</label>
+                    <select id="caption-language">
+                      <option value="auto">Auto (ID + EN)</option>
+                      <option value="id">Indonesian (id)</option>
+                      <option value="en">English (en)</option>
+                    </select>
+                  </div>
+                  <div class="select-field">
+                    <label for="caption-model" class="field-heading">Whisper model</label>
+                    <select id="caption-model">
+                      <option value="small">small (recommended)</option>
+                      <option value="medium">medium (higher accuracy)</option>
+                      <option value="base">base (faster)</option>
+                      <option value="tiny">tiny (draft)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="caption-run-actions">
+                  <button type="button" class="btn-primary" id="caption-generate-btn">
+                    Generate Captions
+                  </button>
+                  <button type="button" class="btn-secondary" id="caption-sample-btn">
+                    Run Sample Preview
+                  </button>
+                </div>
               </div>
-              <div class="spec-row">
-                <span class="spec-label">ENGINE</span>
-                <span class="spec-val">faster-whisper small / whisper.cpp (Offline)</span>
+
+              <div class="caption-block" id="caption-progress-block" hidden>
+                <div class="progress-head">
+                  <span class="progress-label" id="caption-progress-msg" aria-live="polite">Queued...</span>
+                  <span class="mono-meta" id="caption-progress-pct">0%</span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="caption-progress-bar">
+                  <div class="progress-fill" id="caption-progress-fill"></div>
+                </div>
+                <div class="progress-actions">
+                  <span class="mono-meta" id="caption-job-meta"></span>
+                  <button type="button" class="btn-secondary btn-compact" id="caption-cancel-btn">Cancel job</button>
+                </div>
               </div>
-              <div class="spec-row">
-                <span class="spec-label">OUTPUT</span>
-                <span class="spec-val">Fusion Text+ with Pop Highlight or Karaoke presets</span>
+
+              <div class="caption-block">
+                <div class="block-header">
+                  <span class="field-heading">Caption cues</span>
+                  <span class="mono-meta" id="caption-cue-count">0 cues</span>
+                </div>
+
+                <div class="state-box state-error" id="caption-error-state" hidden role="alert"></div>
+                <div class="state-box" id="caption-empty-state">
+                  <p>No captions generated yet. Upload an audio/video clip, connect DaVinci Resolve, or run Sample Preview to inspect and export Fusion Text+ presets.</p>
+                </div>
+
+                <div class="cue-list" id="caption-cue-list" hidden aria-label="Editable caption cues"></div>
+
+                <div class="caption-export-bar" id="caption-export-bar" hidden>
+                  <button type="button" class="btn-primary" id="caption-apply-btn">Apply to Resolve</button>
+                  <button type="button" class="btn-secondary" id="caption-view-setting-btn">View .setting</button>
+                  <a class="btn-secondary btn-link" id="caption-dl-setting" download>Download .setting</a>
+                  <a class="btn-secondary btn-link" id="caption-dl-srt" download>Download .srt</a>
+                </div>
+                <p class="field-note" id="caption-action-feedback" aria-live="polite"></p>
+              </div>
+
+              <div class="caption-block" id="caption-queue-block" hidden>
+                <div class="block-header">
+                  <span class="field-heading">Recent jobs</span>
+                  <span class="mono-meta" id="caption-queue-count">0</span>
+                </div>
+                <div class="job-queue-list" id="caption-queue-list"></div>
               </div>
             </div>
-            <p class="coming-soon-note">Coming soon in Phase 2 milestone.</p>
           </section>
 
           <section class="roadmap-panel" id="phase3-panel" hidden aria-labelledby="roto-heading">
@@ -100,7 +246,7 @@
               </div>
               <div class="spec-row">
                 <span class="spec-label">PIPELINE</span>
-                <span class="spec-val">Extract Clip -> Export Matte -> Import MediaPool -> Fusion Merge</span>
+                <span class="spec-val">Extract Clip, Export Matte, Import MediaPool, Fusion Merge</span>
               </div>
             </div>
             <p class="coming-soon-note">Coming soon in Phase 3 milestone.</p>
