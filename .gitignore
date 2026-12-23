@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.venv/
+library/overlays/*.mp4
+library/overlays/*.mov
+library/sfx/*.wav
+library/sfx/*.mp3

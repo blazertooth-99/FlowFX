@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FlowFX Studio | DaVinci Resolve Toolkit</title>
+    <link rel="stylesheet" href="/panel/styles.css" />
+  </head>
+  <body>
+    <div class="workspace-shell">
+      <aside class="panel-shell" aria-label="FlowFX Studio Panel">
+        <header class="panel-header">
+          <div class="brand-group">
+            <h1 class="brand-title">FlowFX</h1>
+            <span class="version-badge">v0.1 MVP</span>
+          </div>
+          <div class="status-pill" id="bridge-status" aria-live="polite">
+            <span class="status-dot" id="bridge-dot" aria-hidden="true"></span>
+            <span id="bridge-label">Checking Resolve...</span>
+          </div>
+        </header>
+
+        <nav class="module-tabs" role="tablist" aria-label="Toolkit modules" id="module-tabs">
+          <button type="button" role="tab" class="tab-btn" data-module="transition" aria-selected="true">Transition</button>
+          <button type="button" role="tab" class="tab-btn" data-module="effect" aria-selected="false">Effects</button>
+          <button type="button" role="tab" class="tab-btn" data-module="motion" aria-selected="false">Motion</button>
+          <button type="button" role="tab" class="tab-btn" data-module="overlay" aria-selected="false">Overlay</button>
+          <button type="button" role="tab" class="tab-btn" data-module="sfx" aria-selected="false">SFX</button>
+          <button type="button" role="tab" class="tab-btn" data-module="caption" aria-selected="false">Caption</button>
+          <button type="button" role="tab" class="tab-btn" data-module="roto" aria-selected="false">Roto</button>
+        </nav>
+
+        <div class="toolbar" id="library-toolbar">
+          <div class="search-field">
+            <label for="search-input" class="sr-only">Search presets</label>
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Search presets, tags, or CapCut style..."
+              autocomplete="off"
+            />
+            <kbd class="kbd-hint" aria-hidden="true">Ctrl+K</kbd>
+          </div>
+          <div class="category-chips" id="category-chips" role="group" aria-label="Filter by category"></div>
+        </div>
+
+        <main class="panel-body" id="panel-body">
+          <div class="state-box" id="loading-state">Loading local manifest...</div>
+          <div class="state-box state-error" id="error-state" hidden></div>
+          <div class="state-box" id="empty-state" hidden>
+            <p id="empty-message">No presets match your filter.</p>
+            <button type="button" class="btn-secondary" id="reset-filters-btn">Reset filters</button>
+          </div>
+
+          <div class="preset-grid" id="preset-grid" aria-label="Available presets"></div>
+
+          <section class="roadmap-panel" id="phase2-panel" hidden aria-labelledby="caption-heading">
+            <div class="roadmap-head">
+              <h2 id="caption-heading">Auto Caption (Whisper Local)</h2>
+              <span class="phase-tag phase-2">PHASE 2</span>
+            </div>
+            <p class="roadmap-desc">
+              Planned local transcription worker using faster-whisper (Indonesian and English word-level timestamps)
+              to generate editable Fusion Text+ tracks directly on your Resolve timeline.
+            </p>
+            <div class="spec-list">
+              <div class="spec-row">
+                <span class="spec-label">SOURCE AUDIO</span>
+                <span class="spec-val">Timeline Track A1 (Selected In/Out)</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-label">ENGINE</span>
+                <span class="spec-val">faster-whisper small / whisper.cpp (Offline)</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-label">OUTPUT</span>
+                <span class="spec-val">Fusion Text+ with Pop Highlight or Karaoke presets</span>
+              </div>
+            </div>
+            <p class="coming-soon-note">Coming soon in Phase 2 milestone.</p>
+          </section>
+
+          <section class="roadmap-panel" id="phase3-panel" hidden aria-labelledby="roto-heading">
+            <div class="roadmap-head">
+              <h2 id="roto-heading">AI Rotoscope &amp; Roto Transitions</h2>
+              <span class="phase-tag phase-3">PHASE 3</span>
+            </div>
+            <p class="roadmap-desc">
+              Planned GPU segmentation worker using BiRefNet or Robust Video Matting (ONNX Runtime) to build alpha
+              mattes and assemble Fusion Roto comps such as Roto Paper Black, Paper Tear, and Roto Flash.
+            </p>
+            <div class="spec-list">
+              <div class="spec-row">
+                <span class="spec-label">SEGMENTATION ENGINE</span>
+                <span class="spec-val">BiRefNet / RVM / SAM 2 (ONNX GPU)</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-label">COMPOSITE PRESETS</span>
+                <span class="spec-val">Clean Cutout, Roto Paper Black, Roto Paper Tear, Roto Flash</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-label">PIPELINE</span>
+                <span class="spec-val">Extract Clip -> Export Matte -> Import MediaPool -> Fusion Merge</span>
+              </div>
+            </div>
+            <p class="coming-soon-note">Coming soon in Phase 3 milestone.</p>
+          </section>
+        </main>
+
+        <footer class="inspector" id="inspector" aria-label="Selected preset inspector">
+          <div class="inspector-top">
+            <div>
+              <h2 class="inspector-title" id="insp-title">Select a preset</h2>
+              <p class="inspector-ref" id="insp-ref">Pick any card above to inspect and apply.</p>
+            </div>
+            <span class="playhead-tag" id="insp-playhead">00:01:14:08 | V2</span>
+          </div>
+
+          <div class="inspector-controls">
+            <div class="control-box">
+              <label for="duration-slider" class="control-label">
+                DURATION: <strong id="duration-value">0.45s</strong>
+              </label>
+              <input id="duration-slider" type="range" min="0.2" max="3.0" step="0.05" value="0.45" />
+            </div>
+            <div class="control-box">
+              <label class="checkbox-label" for="sync-sfx-toggle">
+                <input id="sync-sfx-toggle" type="checkbox" checked />
+                <span id="sync-sfx-text">Auto-sync SFX</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="inspector-actions">
+            <button type="button" class="btn-secondary" id="view-macro-btn" disabled>
+              View .setting
+            </button>
+            <button type="button" class="btn-primary" id="apply-btn" disabled>
+              Apply to Timeline
+            </button>
+          </div>
+
+          <div class="activity-bar" id="activity-bar" role="status" aria-live="polite">
+            Ready | Offline library loaded
+          </div>
+        </footer>
+      </aside>
+    </div>
+
+    <div class="modal-backdrop" id="macro-modal" hidden role="dialog" aria-modal="true" aria-labelledby="macro-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="macro-modal-title">Fusion Macro Source (.setting)</h2>
+          <button type="button" class="btn-secondary btn-compact" id="close-modal-btn" aria-label="Close macro viewer">
+            Close (Esc)
+          </button>
+        </div>
+        <pre class="macro-code" id="macro-code"></pre>
+        <div class="modal-footer">
+          <span class="modal-hint" id="macro-path"></span>
+          <button type="button" class="btn-primary btn-compact" id="copy-macro-btn">Copy Fusion Macro</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/panel/app.js"></script>
+  </body>
+</html>

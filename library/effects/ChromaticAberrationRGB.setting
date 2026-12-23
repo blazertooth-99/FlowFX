@@ -1,0 +1,50 @@
+{
+  Tools = ordered() {
+    FlowFX_ChromaticAberrationRGB = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-chromatic-rgb",
+          Category = "Glitch",
+          CapCutReference = "CapCut Chromatic Aberration",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputRedShift = InstanceInput { SourceOp = "fxMain", Source = "Center", Name = "Red Channel Offset", },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "blueShift",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = Transform {
+          Inputs = {
+            ProcessGreen = Input { Value = 0, },
+            ProcessBlue = Input { Value = 0, },
+            Center = Input { Value = { 0.506, 0.5 }, },
+            Edges = Input { Value = 3, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 115 } },
+        },
+        blueShift = Transform {
+          Inputs = {
+            ProcessRed = Input { Value = 0, },
+            ProcessGreen = Input { Value = 0, },
+            Center = Input { Value = { 0.494, 0.5 }, },
+            Edges = Input { Value = 3, },
+            Input = Input { SourceOp = "fxMain", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_ChromaticAberrationRGB",
+}

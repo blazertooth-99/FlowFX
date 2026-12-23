@@ -1,0 +1,39 @@
+{
+  Tools = ordered() {
+    FlowFX_VerticalMotionBlur = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-vertical-motion-blur",
+          Category = "Blur",
+          CapCutReference = "CapCut Vertical Blur",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputBlurLength = InstanceInput { SourceOp = "fxMain", Source = "Length", Name = "Blur Strength", Default = 0.04, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = DirectionalBlur {
+          Inputs = {
+            Type = Input { Value = 0, },
+            Length = Input { Value = 0.04, },
+            Angle = Input { Value = 90, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_VerticalMotionBlur",
+}

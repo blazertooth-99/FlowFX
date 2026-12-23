@@ -1,0 +1,13 @@
+{
+  "name": "flowfx-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FlowFX: modular offline editing toolkit plugin for DaVinci Resolve Studio with CapCut-inspired Fusion transitions, effects, motion graphics, overlays, and SFX.",
+  "type": "module",
+  "scripts": {
+    "generate": "node scripts/generate-templates.mjs",
+    "build:drfx": "node scripts/build-drfx.mjs",
+    "build": "npm run generate && npm run build:drfx",
+    "dev": "node scripts/dev-server.mjs"
+  }
+}

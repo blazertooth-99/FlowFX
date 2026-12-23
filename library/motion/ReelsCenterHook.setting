@@ -1,0 +1,74 @@
+{
+  Tools = ordered() {
+    FlowFX_ReelsCenterHook = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "mg-reel-hook",
+          Category = "Titles",
+          CapCutReference = "CapCut Reels Hook Title",
+        },
+      },
+      Inputs = ordered() {
+        InputText = InstanceInput {
+          SourceOp = "titleText",
+          Source = "StyledText",
+          Name = "Title Text",
+        },
+        InputSize = InstanceInput {
+          SourceOp = "titleText",
+          Source = "Size",
+          Name = "Font Size",
+          Default = 0.105,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "xfTitle",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        titleText = TextPlus {
+          Inputs = {
+            Width = Input { Value = 1920, },
+            Height = Input { Value = 1080, },
+            StyledText = Input { Value = "WATCH THIS", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Bold", },
+            Size = Input { Value = 0.105, },
+            Center = Input { Value = { 0.5, 0.54 }, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 120, 115 } },
+        },
+        xfTitle = Transform {
+          Inputs = {
+            Size = Input {
+              SourceOp = "AnimPop",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "titleText",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 115 } },
+        },
+        AnimPop = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Back" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 0.82, },
+            Scale = Input { Value = 0.18, },
+            TimeScale = Input { Value = 3.5, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_ReelsCenterHook",
+}

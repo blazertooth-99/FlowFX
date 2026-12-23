@@ -1,0 +1,37 @@
+{
+  Tools = ordered() {
+    FlowFX_ColorNegativeFlash = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-color-negative",
+          Category = "Stylized",
+          CapCutReference = "CapCut Color Negative",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputBlend = InstanceInput { SourceOp = "fxMain", Source = "Blend", Name = "Negative Mix", Default = 1.0, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = ChannelBoolean {
+          Inputs = {
+            Operation = Input { Value = 10, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_ColorNegativeFlash",
+}

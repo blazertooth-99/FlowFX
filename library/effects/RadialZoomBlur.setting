@@ -1,0 +1,39 @@
+{
+  Tools = ordered() {
+    FlowFX_RadialZoomBlur = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-radial-zoom-blur",
+          Category = "Blur",
+          CapCutReference = "CapCut Zoom Blur",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputBlurLength = InstanceInput { SourceOp = "fxMain", Source = "Length", Name = "Blur Strength", Default = 0.045, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = DirectionalBlur {
+          Inputs = {
+            Type = Input { Value = 2, },
+            Length = Input { Value = 0.045, },
+            Angle = Input { Value = 0, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_RadialZoomBlur",
+}

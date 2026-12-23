@@ -1,0 +1,48 @@
+{
+  Tools = ordered() {
+    FlowFX_90sDVCamcorder = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-90s-dv-cam",
+          Category = "Retro",
+          CapCutReference = "CapCut Retro DV",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputGrain = InstanceInput { SourceOp = "grain", Source = "Power", Name = "DV Grain", Default = 0.24, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "grain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = ColorCorrector {
+          Inputs = {
+            MasterRGBSaturation = Input { Value = 0.86, },
+            MasterRGBGain = Input { Value = 1.05, },
+            MasterRedGain = Input { Value = 1.06, },
+            MasterBlueGain = Input { Value = 0.94, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 115 } },
+        },
+        grain = FilmGrain {
+          Inputs = {
+            Power = Input { Value = 0.24, },
+            Size = Input { Value = 1.35, },
+            Input = Input { SourceOp = "fxMain", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_90sDVCamcorder",
+}

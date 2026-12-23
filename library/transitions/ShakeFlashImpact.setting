@@ -1,0 +1,196 @@
+{
+  Tools = ordered() {
+    FlowFX_ShakeFlashImpact = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "tr-shake-flash-impact",
+          Category = "Shake",
+          CapCutReference = "CapCut Shake + Flash",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Background",
+        },
+        MainInput2 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Foreground",
+        },
+        InputIntensity = InstanceInput {
+          SourceOp = "xfMain",
+          Source = "Size",
+          Name = "Zoom Intensity",
+          Default = 1.0,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "bcFlash",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        dissolveCore = Dissolve {
+          Transitions = {
+            [0] = "DFTDissolve",
+          },
+          Inputs = {
+            Mix = Input {
+              SourceOp = "AnimMix",
+              Source = "Value",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 110, 115 } },
+        },
+        AnimMix = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            EasingMethod = Input { Value = FuID { "InOut" }, },
+          },
+        },
+        xfMain = Transform {
+          Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              
+            },
+            Size = Input {
+              Value = 1.0,
+            },
+            Angle = Input {
+              Value = 0.0,
+            },
+            Edges = Input { Value = 3, },
+            Input = Input {
+              SourceOp = "dissolveCore",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 280, 115 } },
+        },
+        AnimSlide = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimZoom = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = 0.000, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimAngle = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = 0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        dirBlur = DirectionalBlur {
+          Inputs = {
+            Type = Input { Value = 0, },
+            Length = Input {
+              SourceOp = "AnimBlur",
+              Source = "Value",
+            },
+            Angle = Input { Value = 0, },
+            Input = Input {
+              SourceOp = "xfMain",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 440, 115 } },
+        },
+        AnimBlur = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = 0.025, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        camShake = CameraShake {
+          Inputs = {
+            XDeviation = Input { Value = 0.4, },
+            YDeviation = Input { Value = 0.4, },
+            RotationDeviation = Input { Value = 7.20, },
+            Speed = Input { Value = 1.6, },
+            OverallStrength = Input {
+              SourceOp = "AnimShake",
+              Source = "Value",
+            },
+            Edges = Input { Value = 3, },
+            Input = Input {
+              SourceOp = "dirBlur",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 560, 115 } },
+        },
+        AnimShake = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        bcFlash = BrightnessContrast {
+          Inputs = {
+            Gain = Input {
+              SourceOp = "AnimFlash",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "camShake",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 680, 115 } },
+        },
+        AnimFlash = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Quad" }, },
+            EaseOut = Input { Value = FuID { "Quad" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = 2.2, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_ShakeFlashImpact",
+}

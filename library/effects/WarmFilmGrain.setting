@@ -1,0 +1,39 @@
+{
+  Tools = ordered() {
+    FlowFX_WarmFilmGrain = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-warm-film-grain",
+          Category = "Film",
+          CapCutReference = "CapCut Film Grain",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputPower = InstanceInput { SourceOp = "fxMain", Source = "Power", Name = "Grain Power", Default = 0.32, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = FilmGrain {
+          Inputs = {
+            Power = Input { Value = 0.32, },
+            Size = Input { Value = 1.15, },
+            Softness = Input { Value = 0.25, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_WarmFilmGrain",
+}

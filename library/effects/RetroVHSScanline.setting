@@ -1,0 +1,50 @@
+{
+  Tools = ordered() {
+    FlowFX_RetroVHSScanline = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-retro-vhs",
+          Category = "Retro",
+          CapCutReference = "CapCut Retro VHS",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputScanLines = InstanceInput { SourceOp = "tvScan", Source = "ScanLines", Name = "Scanlines", Default = 0.28, },
+        InputNoise = InstanceInput { SourceOp = "tvScan", Source = "Noise", Name = "Tape Noise", Default = 0.08, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "tvScan",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = Transform {
+          Inputs = {
+            ProcessGreen = Input { Value = 0, },
+            ProcessBlue = Input { Value = 0, },
+            Center = Input { Value = { 0.504, 0.5 }, },
+            Edges = Input { Value = 3, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 115 } },
+        },
+        tvScan = TV {
+          Inputs = {
+            ScanLines = Input { Value = 0.28, },
+            Horizontal = Input { Value = 0.002, },
+            Noise = Input { Value = 0.08, },
+            Input = Input { SourceOp = "fxMain", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_RetroVHSScanline",
+}

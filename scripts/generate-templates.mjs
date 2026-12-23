@@ -1,0 +1,792 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, "..");
+const LIBRARY_DIR = path.join(ROOT, "library");
+
+const TRANSITION_DIR = path.join(LIBRARY_DIR, "transitions");
+const EFFECTS_DIR = path.join(LIBRARY_DIR, "effects");
+const MOTION_DIR = path.join(LIBRARY_DIR, "motion");
+const OVERLAY_DIR = path.join(LIBRARY_DIR, "overlays");
+const SFX_DIR = path.join(LIBRARY_DIR, "sfx");
+
+for (const dir of [TRANSITION_DIR, EFFECTS_DIR, MOTION_DIR, OVERLAY_DIR, SFX_DIR]) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+function toSafeId(name) {
+  return name.replace(/[^A-Za-z0-9]/g, "");
+}
+
+// Generates a valid DaVinci Resolve Fusion GroupOperator transition .setting macro.
+// Uses AnimCurves with Source = "Transition" so Edit page duration stretches cleanly.
+function buildTransitionSetting(spec) {
+  const opName = `FlowFX_${toSafeId(spec.name)}`;
+  const easing = spec.easing || "Cubic";
+  const method = spec.method || "InOut";
+  const blurLen = spec.blurLength ?? 0.04;
+  const blurAngle = spec.blurAngle ?? 0;
+  const zoomPeak = spec.zoomPeak ?? 1.0;
+  const anglePeak = spec.anglePeak ?? 0;
+  const slideX = spec.slideX ?? 0;
+  const slideY = spec.slideY ?? 0;
+  const flashGain = spec.flashGain ?? 0;
+  const dipBlack = spec.dipBlack ?? 0;
+  const glowGain = spec.glowGain ?? 0;
+  const glowTint = spec.glowTint || { r: 1.0, g: 0.94, b: 0.82 };
+  const shakeAmp = spec.shakeAmp ?? 0;
+  const rgbShift = spec.rgbShift ?? 0;
+
+  // Build optional extra nodes inside the transition chain
+  const extraTools = [];
+  let prevNode = "xfMain";
+
+  if (blurLen > 0) {
+    extraTools.push(`
+        dirBlur = DirectionalBlur {
+          Inputs = {
+            Type = Input { Value = ${spec.zoomBlur ? 2 : 0}, },
+            Length = Input {
+              SourceOp = "AnimBlur",
+              Source = "Value",
+            },
+            Angle = Input { Value = ${blurAngle}, },
+            Input = Input {
+              SourceOp = "${prevNode}",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 440, 115 } },
+        },
+        AnimBlur = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "${easing}" }, },
+            EaseOut = Input { Value = FuID { "${easing}" }, },
+            Scale = Input { Value = ${blurLen}, },
+            Mirror = Input { Value = 1, },
+          },
+        },`);
+    prevNode = "dirBlur";
+  }
+
+  if (shakeAmp > 0) {
+    extraTools.push(`
+        camShake = CameraShake {
+          Inputs = {
+            XDeviation = Input { Value = ${shakeAmp}, },
+            YDeviation = Input { Value = ${shakeAmp}, },
+            RotationDeviation = Input { Value = ${(shakeAmp * 18).toFixed(2)}, },
+            Speed = Input { Value = 1.6, },
+            OverallStrength = Input {
+              SourceOp = "AnimShake",
+              Source = "Value",
+            },
+            Edges = Input { Value = 3, },
+            Input = Input {
+              SourceOp = "${prevNode}",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 560, 115 } },
+        },
+        AnimShake = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },`);
+    prevNode = "camShake";
+  }
+
+  if (flashGain > 0 || dipBlack > 0) {
+    const targetScale = dipBlack > 0 ? -dipBlack : flashGain;
+    extraTools.push(`
+        bcFlash = BrightnessContrast {
+          Inputs = {
+            Gain = Input {
+              SourceOp = "AnimFlash",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "${prevNode}",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 680, 115 } },
+        },
+        AnimFlash = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Quad" }, },
+            EaseOut = Input { Value = FuID { "Quad" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = ${targetScale}, },
+            Mirror = Input { Value = 1, },
+          },
+        },`);
+    prevNode = "bcFlash";
+  }
+
+  if (glowGain > 0) {
+    extraTools.push(`
+        softGlow = SoftGlow {
+          Inputs = {
+            Threshold = Input { Value = 0.25, },
+            Gain = Input {
+              SourceOp = "AnimGlow",
+              Source = "Value",
+            },
+            XGlowSize = Input { Value = 28, },
+            ColorScale = Input { Value = 1, },
+            RedScale = Input { Value = ${glowTint.r}, },
+            GreenScale = Input { Value = ${glowTint.g}, },
+            BlueScale = Input { Value = ${glowTint.b}, },
+            Input = Input {
+              SourceOp = "${prevNode}",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 800, 115 } },
+        },
+        AnimGlow = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Sine" }, },
+            EaseOut = Input { Value = FuID { "Sine" }, },
+            Scale = Input { Value = ${glowGain}, },
+            Mirror = Input { Value = 1, },
+          },
+        },`);
+    prevNode = "softGlow";
+  }
+
+  if (rgbShift > 0) {
+    extraTools.push(`
+        rgbOffset = Transform {
+          Inputs = {
+            ProcessGreen = Input { Value = 0, },
+            ProcessBlue = Input { Value = 0, },
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              Expression = "Point(0.5 + AnimRGB.Value, 0.5)",
+            },
+            Edges = Input { Value = 3, },
+            Input = Input {
+              SourceOp = "${prevNode}",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 920, 115 } },
+        },
+        AnimRGB = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = ${rgbShift}, },
+            Mirror = Input { Value = 1, },
+          },
+        },`);
+    prevNode = "rgbOffset";
+  }
+
+  const centerExpr =
+    slideX !== 0 || slideY !== 0
+      ? `Expression = "Point(0.5 + (${slideX}) * AnimSlide.Value, 0.5 + (${slideY}) * AnimSlide.Value)",`
+      : "";
+
+  const sizeExpr =
+    zoomPeak !== 1.0
+      ? `SourceOp = "AnimZoom", Source = "Value",`
+      : `Value = 1.0,`;
+
+  const angleExpr =
+    anglePeak !== 0
+      ? `SourceOp = "AnimAngle", Source = "Value",`
+      : `Value = 0.0,`;
+
+  return `{
+  Tools = ordered() {
+    ${opName} = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "${spec.id}",
+          Category = "${spec.category}",
+          CapCutReference = "${spec.capcutReference}",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Background",
+        },
+        MainInput2 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Foreground",
+        },
+        InputIntensity = InstanceInput {
+          SourceOp = "xfMain",
+          Source = "Size",
+          Name = "Zoom Intensity",
+          Default = 1.0,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "${prevNode}",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        dissolveCore = Dissolve {
+          Transitions = {
+            [0] = "DFTDissolve",
+          },
+          Inputs = {
+            Mix = Input {
+              SourceOp = "AnimMix",
+              Source = "Value",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 110, 115 } },
+        },
+        AnimMix = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "${easing}" }, },
+            EaseOut = Input { Value = FuID { "${easing}" }, },
+            EasingMethod = Input { Value = FuID { "${method}" }, },
+          },
+        },
+        xfMain = Transform {
+          Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              ${centerExpr}
+            },
+            Size = Input {
+              ${sizeExpr}
+            },
+            Angle = Input {
+              ${angleExpr}
+            },
+            Edges = Input { Value = 3, },
+            Input = Input {
+              SourceOp = "dissolveCore",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 280, 115 } },
+        },
+        AnimSlide = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "${easing}" }, },
+            EaseOut = Input { Value = FuID { "${easing}" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimZoom = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "${easing}" }, },
+            EaseOut = Input { Value = FuID { "${easing}" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = ${(zoomPeak - 1.0).toFixed(3)}, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimAngle = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "${easing}" }, },
+            EaseOut = Input { Value = FuID { "${easing}" }, },
+            Scale = Input { Value = ${anglePeak}, },
+            Mirror = Input { Value = 1, },
+          },
+        },${extraTools.join("")}
+      },
+    },
+  },
+  ActiveTool = "${opName}",
+}
+`;
+}
+
+// Generates a valid DaVinci Resolve Edit Effect / Adjustment Clip .setting macro
+function buildEffectSetting(spec) {
+  const opName = `FlowFX_${toSafeId(spec.name)}`;
+  let innerTools = "";
+  let outputNode = "fxMain";
+  let inputNode = "fxMain";
+  let exposedInputs = "";
+
+  switch (spec.effectKind) {
+    case "glow":
+      innerTools = `
+        fxMain = SoftGlow {
+          Inputs = {
+            Threshold = Input { Value = ${spec.threshold ?? 0.35}, },
+            Gain = Input { Value = ${spec.gain ?? 1.6}, },
+            XGlowSize = Input { Value = ${spec.glowSize ?? 22}, },
+            ColorScale = Input { Value = 1, },
+            RedScale = Input { Value = ${spec.tint?.r ?? 1.0}, },
+            GreenScale = Input { Value = ${spec.tint?.g ?? 0.92}, },
+            BlueScale = Input { Value = ${spec.tint?.b ?? 0.85}, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputGlowGain = InstanceInput { SourceOp = "fxMain", Source = "Gain", Name = "Glow Intensity", Default = ${spec.gain ?? 1.6}, },
+        InputGlowSize = InstanceInput { SourceOp = "fxMain", Source = "XGlowSize", Name = "Glow Spread", Default = ${spec.glowSize ?? 22}, },`;
+      break;
+
+    case "vhs":
+      innerTools = `
+        fxMain = Transform {
+          Inputs = {
+            ProcessGreen = Input { Value = 0, },
+            ProcessBlue = Input { Value = 0, },
+            Center = Input { Value = { 0.504, 0.5 }, },
+            Edges = Input { Value = 3, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 115 } },
+        },
+        tvScan = TV {
+          Inputs = {
+            ScanLines = Input { Value = 0.28, },
+            Horizontal = Input { Value = 0.002, },
+            Noise = Input { Value = 0.08, },
+            Input = Input { SourceOp = "fxMain", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
+        },`;
+      outputNode = "tvScan";
+      exposedInputs = `
+        InputScanLines = InstanceInput { SourceOp = "tvScan", Source = "ScanLines", Name = "Scanlines", Default = 0.28, },
+        InputNoise = InstanceInput { SourceOp = "tvScan", Source = "Noise", Name = "Tape Noise", Default = 0.08, },`;
+      break;
+
+    case "dv90s":
+      innerTools = `
+        fxMain = ColorCorrector {
+          Inputs = {
+            MasterRGBSaturation = Input { Value = 0.86, },
+            MasterRGBGain = Input { Value = 1.05, },
+            MasterRedGain = Input { Value = 1.06, },
+            MasterBlueGain = Input { Value = 0.94, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 115 } },
+        },
+        grain = FilmGrain {
+          Inputs = {
+            Power = Input { Value = 0.24, },
+            Size = Input { Value = 1.35, },
+            Input = Input { SourceOp = "fxMain", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
+        },`;
+      outputNode = "grain";
+      exposedInputs = `
+        InputGrain = InstanceInput { SourceOp = "grain", Source = "Power", Name = "DV Grain", Default = 0.24, },`;
+      break;
+
+    case "blur":
+      innerTools = `
+        fxMain = DirectionalBlur {
+          Inputs = {
+            Type = Input { Value = ${spec.blurType ?? 0}, },
+            Length = Input { Value = ${spec.blurLength ?? 0.035}, },
+            Angle = Input { Value = ${spec.blurAngle ?? 90}, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputBlurLength = InstanceInput { SourceOp = "fxMain", Source = "Length", Name = "Blur Strength", Default = ${spec.blurLength ?? 0.035}, },`;
+      break;
+
+    case "shake":
+      innerTools = `
+        fxMain = CameraShake {
+          Inputs = {
+            XDeviation = Input { Value = 0.14, },
+            YDeviation = Input { Value = 0.14, },
+            RotationDeviation = Input { Value = 1.8, },
+            Speed = Input { Value = 0.45, },
+            OverallStrength = Input { Value = 0.6, },
+            Edges = Input { Value = 3, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputStrength = InstanceInput { SourceOp = "fxMain", Source = "OverallStrength", Name = "Shake Strength", Default = 0.6, },
+        InputSpeed = InstanceInput { SourceOp = "fxMain", Source = "Speed", Name = "Shake Speed", Default = 0.45, },`;
+      break;
+
+    case "rgb":
+      innerTools = `
+        fxMain = Transform {
+          Inputs = {
+            ProcessGreen = Input { Value = 0, },
+            ProcessBlue = Input { Value = 0, },
+            Center = Input { Value = { 0.506, 0.5 }, },
+            Edges = Input { Value = 3, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 115 } },
+        },
+        blueShift = Transform {
+          Inputs = {
+            ProcessRed = Input { Value = 0, },
+            ProcessGreen = Input { Value = 0, },
+            Center = Input { Value = { 0.494, 0.5 }, },
+            Edges = Input { Value = 3, },
+            Input = Input { SourceOp = "fxMain", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
+        },`;
+      outputNode = "blueShift";
+      exposedInputs = `
+        InputRedShift = InstanceInput { SourceOp = "fxMain", Source = "Center", Name = "Red Channel Offset", },`;
+      break;
+
+    case "negative":
+      innerTools = `
+        fxMain = ChannelBoolean {
+          Inputs = {
+            Operation = Input { Value = 10, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputBlend = InstanceInput { SourceOp = "fxMain", Source = "Blend", Name = "Negative Mix", Default = 1.0, },`;
+      break;
+
+    case "grain":
+    default:
+      innerTools = `
+        fxMain = FilmGrain {
+          Inputs = {
+            Power = Input { Value = 0.32, },
+            Size = Input { Value = 1.15, },
+            Softness = Input { Value = 0.25, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputPower = InstanceInput { SourceOp = "fxMain", Source = "Power", Name = "Grain Power", Default = 0.32, },`;
+      break;
+  }
+
+  return `{
+  Tools = ordered() {
+    ${opName} = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "${spec.id}",
+          Category = "${spec.category}",
+          CapCutReference = "${spec.capcutReference}",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "${inputNode}",
+          Source = "Input",
+        },${exposedInputs}
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "${outputNode}",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {${innerTools}
+      },
+    },
+  },
+  ActiveTool = "${opName}",
+}
+`;
+}
+
+// Generates a starter Fusion Title (Text+) macro with AnimCurves pop/slide entrance
+function buildMotionTitleSetting(spec) {
+  const opName = `FlowFX_${toSafeId(spec.name)}`;
+  return `{
+  Tools = ordered() {
+    ${opName} = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "${spec.id}",
+          Category = "${spec.category}",
+          CapCutReference = "${spec.capcutReference}",
+        },
+      },
+      Inputs = ordered() {
+        InputText = InstanceInput {
+          SourceOp = "titleText",
+          Source = "StyledText",
+          Name = "Title Text",
+        },
+        InputSize = InstanceInput {
+          SourceOp = "titleText",
+          Source = "Size",
+          Name = "Font Size",
+          Default = ${spec.fontSize ?? 0.085},
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "xfTitle",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        titleText = TextPlus {
+          Inputs = {
+            Width = Input { Value = 1920, },
+            Height = Input { Value = 1080, },
+            StyledText = Input { Value = "${spec.sampleText}", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Bold", },
+            Size = Input { Value = ${spec.fontSize ?? 0.085}, },
+            Center = Input { Value = { ${spec.posX ?? 0.5}, ${spec.posY ?? 0.5} }, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 120, 115 } },
+        },
+        xfTitle = Transform {
+          Inputs = {
+            Size = Input {
+              SourceOp = "AnimPop",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "titleText",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 115 } },
+        },
+        AnimPop = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Back" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 0.82, },
+            Scale = Input { Value = 0.18, },
+            TimeScale = Input { Value = 3.5, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "${opName}",
+}
+`;
+}
+
+const TRANSITION_SPECS = [
+  { id: "tr-pull-in-smooth", name: "Pull In Smooth", category: "Zoom", capcutReference: "CapCut Pull In", defaultDurationSec: 0.45, defaultSfx: "whoosh-soft.wav", previewAnim: "pull-in", easing: "Cubic", zoomPeak: 1.55, blurLength: 0.045, zoomBlur: true },
+  { id: "tr-pull-out-smooth", name: "Pull Out Smooth", category: "Zoom", capcutReference: "CapCut Pull Out", defaultDurationSec: 0.45, defaultSfx: "whoosh-soft.wav", previewAnim: "pull-out", easing: "Cubic", zoomPeak: 0.72, blurLength: 0.04, zoomBlur: true },
+  { id: "tr-fast-zoom-in", name: "Fast Zoom In", category: "Zoom", capcutReference: "CapCut Zoom In", defaultDurationSec: 0.35, defaultSfx: "whoosh-fast.wav", previewAnim: "fast-zoom-in", easing: "Expo", zoomPeak: 1.95, blurLength: 0.065, zoomBlur: true },
+  { id: "tr-fast-zoom-out", name: "Fast Zoom Out", category: "Zoom", capcutReference: "CapCut Zoom Out", defaultDurationSec: 0.35, defaultSfx: "whoosh-fast.wav", previewAnim: "fast-zoom-out", easing: "Expo", zoomPeak: 0.62, blurLength: 0.055, zoomBlur: true },
+  { id: "tr-spin-zoom-in", name: "Spin Zoom In", category: "Zoom", capcutReference: "CapCut Spin Zoom", defaultDurationSec: 0.5, defaultSfx: "whoosh-spin.wav", previewAnim: "spin-zoom", easing: "Expo", zoomPeak: 1.65, anglePeak: 32, blurLength: 0.05, zoomBlur: true },
+  { id: "tr-whip-pan-left", name: "Whip Pan Left", category: "Whip", capcutReference: "CapCut Slide Left", defaultDurationSec: 0.35, defaultSfx: "whip-01.wav", previewAnim: "whip-left", easing: "Expo", slideX: -0.65, blurLength: 0.07, blurAngle: 0 },
+  { id: "tr-whip-pan-right", name: "Whip Pan Right", category: "Whip", capcutReference: "CapCut Slide Right", defaultDurationSec: 0.35, defaultSfx: "whip-01.wav", previewAnim: "whip-right", easing: "Expo", slideX: 0.65, blurLength: 0.07, blurAngle: 0 },
+  { id: "tr-whip-up", name: "Whip Up", category: "Whip", capcutReference: "CapCut Vertical Whip", defaultDurationSec: 0.35, defaultSfx: "whip-02.wav", previewAnim: "whip-up", easing: "Expo", slideY: 0.65, blurLength: 0.07, blurAngle: 90 },
+  { id: "tr-whip-down", name: "Whip Down", category: "Whip", capcutReference: "CapCut Vertical Whip", defaultDurationSec: 0.35, defaultSfx: "whip-02.wav", previewAnim: "whip-down", easing: "Expo", slideY: -0.65, blurLength: 0.07, blurAngle: 90 },
+  { id: "tr-diagonal-whip", name: "Diagonal Whip", category: "Whip", capcutReference: "CapCut Diagonal Whip", defaultDurationSec: 0.4, defaultSfx: "whip-03.wav", previewAnim: "whip-diag", easing: "Expo", slideX: -0.5, slideY: 0.5, blurLength: 0.065, blurAngle: 45 },
+  { id: "tr-white-flash", name: "White Flash Cut", category: "Flash", capcutReference: "CapCut White Flash", defaultDurationSec: 0.3, defaultSfx: "flash-hit.wav", previewAnim: "white-flash", easing: "Quad", flashGain: 2.8, blurLength: 0 },
+  { id: "tr-black-dip", name: "Black Dip Fade", category: "Flash", capcutReference: "CapCut Black Fade", defaultDurationSec: 0.55, defaultSfx: "", previewAnim: "black-dip", easing: "Sine", dipBlack: 1.0, blurLength: 0 },
+  { id: "tr-glare-light", name: "Glare Light Flash", category: "Flash", capcutReference: "CapCut Glare", defaultDurationSec: 0.45, defaultSfx: "light-riser.wav", previewAnim: "glare-flash", easing: "Sine", flashGain: 1.4, glowGain: 2.4, blurLength: 0.02 },
+  { id: "tr-warm-film-flash", name: "Warm Film Flash", category: "Film", capcutReference: "CapCut Film Burn Flash", defaultDurationSec: 0.45, defaultSfx: "film-burn.wav", previewAnim: "warm-flash", easing: "Sine", flashGain: 1.1, glowGain: 2.8, glowTint: { r: 1.0, g: 0.56, b: 0.2 }, blurLength: 0.015 },
+  { id: "tr-camera-shake-hit", name: "Camera Shake Hit", category: "Shake", capcutReference: "CapCut Shake", defaultDurationSec: 0.35, defaultSfx: "bass-hit.wav", previewAnim: "shake-hit", easing: "Expo", shakeAmp: 0.35, blurLength: 0.02 },
+  { id: "tr-shake-flash-impact", name: "Shake Flash Impact", category: "Shake", capcutReference: "CapCut Shake + Flash", defaultDurationSec: 0.35, defaultSfx: "impact-drop.wav", previewAnim: "shake-flash", easing: "Expo", shakeAmp: 0.4, flashGain: 2.2, blurLength: 0.025 },
+  { id: "tr-rgb-split-glitch", name: "RGB Split Glitch", category: "Glitch", capcutReference: "CapCut Glitch / Chromatic", defaultDurationSec: 0.35, defaultSfx: "glitch-zip.wav", previewAnim: "rgb-glitch", easing: "Expo", rgbShift: 0.032, shakeAmp: 0.16, blurLength: 0.01 },
+  { id: "tr-vertical-blur-cut", name: "Vertical Blur Cut", category: "Blur", capcutReference: "CapCut Vertical Blur", defaultDurationSec: 0.4, defaultSfx: "whoosh-soft.wav", previewAnim: "vertical-blur", easing: "Cubic", blurLength: 0.095, blurAngle: 90 },
+];
+
+const EFFECT_SPECS = [
+  { id: "fx-soft-edge-glow", name: "Soft Edge Glow", category: "Glow", capcutReference: "CapCut Edge Glow / Aura", defaultDurationSec: 2.0, previewAnim: "edge-glow", effectKind: "glow", threshold: 0.32, gain: 1.75, glowSize: 24, tint: { r: 0.86, g: 0.96, b: 1.0 } },
+  { id: "fx-dreamy-halation", name: "Dreamy Halation", category: "Glow", capcutReference: "CapCut Dreamy Glow", defaultDurationSec: 2.0, previewAnim: "halation", effectKind: "glow", threshold: 0.45, gain: 1.35, glowSize: 32, tint: { r: 1.0, g: 0.68, b: 0.48 } },
+  { id: "fx-retro-vhs", name: "Retro VHS Scanline", category: "Retro", capcutReference: "CapCut Retro VHS", defaultDurationSec: 3.0, previewAnim: "vhs", effectKind: "vhs" },
+  { id: "fx-90s-dv-cam", name: "90s DV Camcorder", category: "Retro", capcutReference: "CapCut Retro DV", defaultDurationSec: 3.0, previewAnim: "dv90s", effectKind: "dv90s" },
+  { id: "fx-vertical-motion-blur", name: "Vertical Motion Blur", category: "Blur", capcutReference: "CapCut Vertical Blur", defaultDurationSec: 1.5, previewAnim: "vertical-blur", effectKind: "blur", blurType: 0, blurLength: 0.04, blurAngle: 90 },
+  { id: "fx-radial-zoom-blur", name: "Radial Zoom Blur", category: "Blur", capcutReference: "CapCut Zoom Blur", defaultDurationSec: 1.5, previewAnim: "pull-in", effectKind: "blur", blurType: 2, blurLength: 0.045, blurAngle: 0 },
+  { id: "fx-handheld-shake", name: "Handheld Camera Shake", category: "Shake", capcutReference: "CapCut Handheld", defaultDurationSec: 3.0, previewAnim: "shake-hit", effectKind: "shake" },
+  { id: "fx-chromatic-rgb", name: "Chromatic Aberration RGB", category: "Glitch", capcutReference: "CapCut Chromatic Aberration", defaultDurationSec: 2.0, previewAnim: "rgb-glitch", effectKind: "rgb" },
+  { id: "fx-color-negative", name: "Color Negative Flash", category: "Stylized", capcutReference: "CapCut Color Negative", defaultDurationSec: 0.8, previewAnim: "negative", effectKind: "negative" },
+  { id: "fx-warm-film-grain", name: "Warm Film Grain", category: "Film", capcutReference: "CapCut Film Grain", defaultDurationSec: 3.0, previewAnim: "dv90s", effectKind: "grain" },
+];
+
+const MOTION_SPECS = [
+  { id: "mg-pop-title", name: "Pop Impact Title", category: "Titles", capcutReference: "CapCut Pop-Up Text", defaultDurationSec: 2.0, previewAnim: "pop-title", sampleText: "HEADLINE", fontSize: 0.095, posX: 0.5, posY: 0.5 },
+  { id: "mg-lower-third", name: "Lower Third Clean", category: "Lower Third", capcutReference: "CapCut Minimal Lower Third", defaultDurationSec: 3.0, previewAnim: "whip-right", sampleText: "SPEAKER NAME", fontSize: 0.055, posX: 0.28, posY: 0.16 },
+  { id: "mg-callout-note", name: "Kinetic Callout", category: "Callout", capcutReference: "CapCut Dynamic Callout", defaultDurationSec: 2.5, previewAnim: "pop-title", sampleText: "KEY POINT", fontSize: 0.065, posX: 0.5, posY: 0.78 },
+  { id: "mg-reel-hook", name: "Reels Center Hook", category: "Titles", capcutReference: "CapCut Reels Hook Title", defaultDurationSec: 1.8, previewAnim: "fast-zoom-in", sampleText: "WATCH THIS", fontSize: 0.105, posX: 0.5, posY: 0.54 },
+];
+
+const manifestItems = [];
+
+for (const spec of TRANSITION_SPECS) {
+  const fileName = `${toSafeId(spec.name)}.setting`;
+  const absPath = path.join(TRANSITION_DIR, fileName);
+  fs.writeFileSync(absPath, buildTransitionSetting(spec), "utf8");
+  manifestItems.push({
+    id: spec.id,
+    name: spec.name,
+    module: "transition",
+    category: spec.category,
+    kind: "fusion_transition",
+    format: ".setting",
+    filePath: `library/transitions/${fileName}`,
+    defaultDurationSec: spec.defaultDurationSec,
+    defaultSfx: spec.defaultSfx,
+    previewAnim: spec.previewAnim,
+    capcutReference: spec.capcutReference,
+    phase: 1,
+  });
+}
+
+for (const spec of EFFECT_SPECS) {
+  const fileName = `${toSafeId(spec.name)}.setting`;
+  const absPath = path.join(EFFECTS_DIR, fileName);
+  fs.writeFileSync(absPath, buildEffectSetting(spec), "utf8");
+  manifestItems.push({
+    id: spec.id,
+    name: spec.name,
+    module: "effect",
+    category: spec.category,
+    kind: "fusion_effect",
+    format: ".setting",
+    filePath: `library/effects/${fileName}`,
+    defaultDurationSec: spec.defaultDurationSec,
+    defaultSfx: "",
+    previewAnim: spec.previewAnim,
+    capcutReference: spec.capcutReference,
+    phase: 1,
+  });
+}
+
+for (const spec of MOTION_SPECS) {
+  const fileName = `${toSafeId(spec.name)}.setting`;
+  const absPath = path.join(MOTION_DIR, fileName);
+  fs.writeFileSync(absPath, buildMotionTitleSetting(spec), "utf8");
+  manifestItems.push({
+    id: spec.id,
+    name: spec.name,
+    module: "motion",
+    category: spec.category,
+    kind: "fusion_title",
+    format: ".setting",
+    filePath: `library/motion/${fileName}`,
+    defaultDurationSec: spec.defaultDurationSec,
+    defaultSfx: "",
+    previewAnim: spec.previewAnim,
+    capcutReference: spec.capcutReference,
+    phase: 1,
+  });
+}
+
+// Scan local user overlays (.mp4, .mov, .webm)
+const overlayExts = new Set([".mp4", ".mov", ".webm"]);
+for (const entry of fs.readdirSync(OVERLAY_DIR)) {
+  const ext = path.extname(entry).toLowerCase();
+  if (!overlayExts.has(ext)) continue;
+  const base = path.basename(entry, ext);
+  const lower = base.toLowerCase();
+  const blendMode = lower.includes("paper") || lower.includes("grunge") ? "Multiply" : "Screen";
+  const category = lower.includes("burn") ? "Film Burn" : lower.includes("bokeh") ? "Bokeh" : lower.includes("paper") ? "Paper" : "Light Leak";
+  manifestItems.push({
+    id: `ov-${toSafeId(base).toLowerCase()}`,
+    name: base.replace(/[-_]+/g, " "),
+    module: "overlay",
+    category,
+    kind: "video_overlay",
+    format: ext,
+    filePath: `library/overlays/${entry}`,
+    defaultDurationSec: 3.0,
+    blendMode,
+    previewAnim: "glare-flash",
+    capcutReference: "User Overlay Asset",
+    phase: 1,
+  });
+}
+
+// Scan local user SFX (.wav, .mp3, .flac, .ogg)
+const sfxExts = new Set([".wav", ".mp3", ".flac", ".ogg"]);
+for (const entry of fs.readdirSync(SFX_DIR)) {
+  const ext = path.extname(entry).toLowerCase();
+  if (!sfxExts.has(ext)) continue;
+  const base = path.basename(entry, ext);
+  const lower = base.toLowerCase();
+  const category = lower.includes("whoosh") || lower.includes("whip") ? "Whoosh" : lower.includes("hit") || lower.includes("boom") ? "Impact" : lower.includes("glitch") ? "Glitch" : "General";
+  manifestItems.push({
+    id: `sfx-${toSafeId(base).toLowerCase()}`,
+    name: base.replace(/[-_]+/g, " "),
+    module: "sfx",
+    category,
+    kind: "audio_sfx",
+    format: ext,
+    filePath: `library/sfx/${entry}`,
+    defaultDurationSec: 1.0,
+    impactOffsetSec: 0.2,
+    previewAnim: "shake-hit",
+    capcutReference: "User SFX Asset",
+    phase: 1,
+  });
+}
+
+const manifest = {
+  plugin: "FlowFX Studio",
+  version: "0.1.0",
+  generatedAt: new Date().toISOString(),
+  counts: {
+    transition: TRANSITION_SPECS.length,
+    effect: EFFECT_SPECS.length,
+    motion: MOTION_SPECS.length,
+    overlay: manifestItems.filter((i) => i.module === "overlay").length,
+    sfx: manifestItems.filter((i) => i.module === "sfx").length,
+  },
+  items: manifestItems,
+};
+
+const manifestPath = path.join(LIBRARY_DIR, "manifest.json");
+fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), "utf8");
+
+console.log(
+  `Generated ${manifest.counts.transition} transitions, ${manifest.counts.effect} effects, ${manifest.counts.motion} motion titles, ${manifest.counts.overlay} overlays, ${manifest.counts.sfx} SFX -> library/manifest.json`
+);

@@ -1,0 +1,44 @@
+{
+  Tools = ordered() {
+    FlowFX_DreamyHalation = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-dreamy-halation",
+          Category = "Glow",
+          CapCutReference = "CapCut Dreamy Glow",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputGlowGain = InstanceInput { SourceOp = "fxMain", Source = "Gain", Name = "Glow Intensity", Default = 1.35, },
+        InputGlowSize = InstanceInput { SourceOp = "fxMain", Source = "XGlowSize", Name = "Glow Spread", Default = 32, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = SoftGlow {
+          Inputs = {
+            Threshold = Input { Value = 0.45, },
+            Gain = Input { Value = 1.35, },
+            XGlowSize = Input { Value = 32, },
+            ColorScale = Input { Value = 1, },
+            RedScale = Input { Value = 1, },
+            GreenScale = Input { Value = 0.68, },
+            BlueScale = Input { Value = 0.48, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_DreamyHalation",
+}

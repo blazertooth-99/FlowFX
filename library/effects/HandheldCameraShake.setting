@@ -1,0 +1,43 @@
+{
+  Tools = ordered() {
+    FlowFX_HandheldCameraShake = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-handheld-shake",
+          Category = "Shake",
+          CapCutReference = "CapCut Handheld",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputStrength = InstanceInput { SourceOp = "fxMain", Source = "OverallStrength", Name = "Shake Strength", Default = 0.6, },
+        InputSpeed = InstanceInput { SourceOp = "fxMain", Source = "Speed", Name = "Shake Speed", Default = 0.45, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = CameraShake {
+          Inputs = {
+            XDeviation = Input { Value = 0.14, },
+            YDeviation = Input { Value = 0.14, },
+            RotationDeviation = Input { Value = 1.8, },
+            Speed = Input { Value = 0.45, },
+            OverallStrength = Input { Value = 0.6, },
+            Edges = Input { Value = 3, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_HandheldCameraShake",
+}
