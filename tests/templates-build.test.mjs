@@ -2,17 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { validateLuaBraceBalance } from "../scripts/caption-builder.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-test("generate-templates builds 16 aspect-safe motion graphics across 5 categories and DRFX bundles all 68 macros", () => {
-  execFileSync(process.execPath, [path.join(ROOT, "scripts", "generate-templates.mjs")], {
-    cwd: ROOT,
-    stdio: "pipe",
-  });
-
+test("generated manifest and 16 motion graphics are aspect-safe and valid without mutating tracked files", () => {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(ROOT, "library", "manifest.json"), "utf8")
   );
@@ -40,11 +34,7 @@ test("generate-templates builds 16 aspect-safe motion graphics across 5 categori
     assert.doesNotMatch(lua, /Width = Input \{ Value = 1920/);
   }
 
-  execFileSync(process.execPath, [path.join(ROOT, "scripts", "build-drfx.mjs")], {
-    cwd: ROOT,
-    stdio: "pipe",
-  });
   const drfxPath = path.join(ROOT, "dist", "FlowFX-Starter-Pack.drfx");
-  assert.equal(fs.existsSync(drfxPath), true);
+  assert.equal(fs.existsSync(drfxPath), true, "Run npm run build to generate dist/FlowFX-Starter-Pack.drfx");
   assert.ok(fs.statSync(drfxPath).size > 20000);
 });

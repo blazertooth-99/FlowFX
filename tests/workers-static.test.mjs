@@ -22,15 +22,22 @@ test("worker files and requirements.txt exist with required contracts", () => {
   assert.match(extractorSrc, /def extract_from_resolve\(/);
   assert.match(extractorSrc, /16000/);
   assert.match(extractorSrc, /pcm_s16le/);
+  assert.match(extractorSrc, /relativeStartSec[\s\S]*0\.01/);
 
   const workerSrc = fs.readFileSync(workerPath, "utf8");
   assert.match(workerSrc, /--probe/);
   assert.match(workerSrc, /--config/);
   assert.match(workerSrc, /def bootstrap_windows_cuda_dlls\(/);
+  assert.match(workerSrc, /_DLL_HANDLES\.append\(/);
   assert.match(workerSrc, /local_files_only/);
   assert.match(workerSrc, /"event":\s*"progress"/);
   assert.match(workerSrc, /"event":\s*"complete"/);
   assert.match(workerSrc, /"event":\s*"error"/);
+  // Whisper check must happen before audio extraction
+  assert.ok(
+    workerSrc.indexOf("fasterWhisper") < workerSrc.indexOf("extract_from_resolve("),
+    "fasterWhisper check must run before audio extraction"
+  );
 
   const reqSrc = fs.readFileSync(reqPath, "utf8");
   assert.match(reqSrc, /faster-whisper>=1\.0\.3/);
@@ -40,6 +47,9 @@ test("worker files and requirements.txt exist with required contracts", () => {
   assert.match(bridgeSrc, /def apply_caption_macro\(/);
   assert.match(bridgeSrc, /"extract_audio_meta"/);
   assert.match(bridgeSrc, /"apply_caption"/);
+  assert.match(bridgeSrc, /SetCurrentTimecode/);
+  assert.match(bridgeSrc, /captions_root/);
+  assert.match(bridgeSrc, /parse_fps/);
 });
 
 test("local ffmpeg normalizes audio into 16 kHz mono 16-bit PCM WAV", () => {

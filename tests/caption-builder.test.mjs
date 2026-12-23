@@ -125,11 +125,41 @@ test("buildCaptionFusionSetting generates valid aspect-safe macros for all 3 pre
       assert.doesNotMatch(lua, /Width = Input \{ Value = 1920/);
       assert.match(lua, /Jum'at \\"I'm\\" \\\\ ready/);
       if (preset === "pop-highlight" || preset === "karaoke") {
-        assert.match(lua, /CharacterLevelStyling/);
+        assert.match(lua, /StyledTextCLS/);
+        assert.match(lua, /Array = \{/);
+        assert.match(lua, /Value = /);
       }
       if (preset === "pop-highlight") {
         assert.match(lua, /Name = "Box Opacity"/);
       }
     }
   }
+});
+
+test("buildCaptionFusionSetting deduplicates colliding frame keys, handles drop-frame FPS string, and re-derives words when cue text was edited", () => {
+  const editedCues = [
+    {
+      id: "cue-1",
+      index: 0,
+      start: 0.0,
+      end: 1.0,
+      text: "Edited fresh words",
+      // Stale words from before edit + two rapid words rounding to frame 0
+      words: [
+        { word: "Old", start: 0.0, end: 0.01 },
+        { word: "words", start: 0.01, end: 0.5 },
+      ],
+    },
+  ];
+
+  const lua = buildCaptionFusionSetting(editedCues, {
+    preset: "pop-highlight",
+    aspect: "16:9",
+    fps: "29.97 DF",
+  });
+  assert.doesNotMatch(lua, /NaN/);
+  assert.match(lua, /Fps = 29\.97/);
+  // Verify no duplicate [frame] keys inside KeyFrames
+  const frameMatches = [...lua.matchAll(/\[(\d+)\] = \{/g)].map((m) => m[1]);
+  assert.equal(new Set(frameMatches).size, frameMatches.length, "Duplicate [frame] keys emitted");
 });

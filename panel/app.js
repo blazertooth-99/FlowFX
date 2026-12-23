@@ -52,6 +52,7 @@ const state = {
 
 const els = {
   panelShell: document.getElementById("panel-shell"),
+  panelBody: document.getElementById("panel-body"),
   bridgeDot: document.getElementById("bridge-dot"),
   bridgeLabel: document.getElementById("bridge-label"),
   tabs: document.getElementById("module-tabs"),
@@ -112,6 +113,7 @@ const els = {
   capJobMeta: document.getElementById("caption-job-meta"),
   capCancelBtn: document.getElementById("caption-cancel-btn"),
   capCueCount: document.getElementById("caption-cue-count"),
+  capResetCuesBtn: document.getElementById("caption-reset-cues-btn"),
   capErrorState: document.getElementById("caption-error-state"),
   capEmptyState: document.getElementById("caption-empty-state"),
   capCueList: document.getElementById("caption-cue-list"),
@@ -446,7 +448,7 @@ function renderCaptionEnv() {
   }
 }
 
-function renderCaptionWorkbench() {
+function renderCaptionWorkbench({ preserveCueInputs = false } = {}) {
   const cap = state.caption;
   renderCaptionStage();
   renderCaptionEnv();
@@ -491,6 +493,8 @@ function renderCaptionWorkbench() {
     els.capCancelBtn.hidden = !isRunning;
   }
 
+  els.capResetCuesBtn.hidden = !(job && job.status === "completed" && job.manuallyEdited);
+
   // Error, empty, and cue list states
   if (job && job.status === "failed") {
     els.capErrorState.hidden = false;
@@ -511,7 +515,9 @@ function renderCaptionWorkbench() {
     els.capDlSrt.href = job.artifacts.downloadSrtUrl;
     els.capDlSrt.download = job.artifacts.srtFile;
 
-    renderCueInputs(job);
+    if (!preserveCueInputs) {
+      renderCueInputs(job);
+    }
   } else {
     els.capErrorState.hidden = true;
     els.capEmptyState.hidden = Boolean(isRunning);
@@ -556,8 +562,10 @@ function renderCueInputs(job) {
     input.setAttribute("aria-label", `Caption cue ${idx + 1} text`);
     input.addEventListener("input", () => {
       job.cues[idx].text = input.value;
+      job.cues[idx].words = [];
+      job.manuallyEdited = true;
       renderCaptionStage();
-      scheduleCaptionRebuild({ cues: job.cues });
+      scheduleCaptionRebuild({ cues: job.cues }, { preserveCueInputs: true });
     });
 
     row.appendChild(time);
@@ -577,6 +585,10 @@ function upsertJobInList(snapshot) {
 }
 
 function selectCaptionJob(job) {
+  if (state.caption.rebuildTimer) {
+    clearTimeout(state.caption.rebuildTimer);
+    state.caption.rebuildTimer = null;
+  }
   if (state.caption.unsubscribe) {
     state.caption.unsubscribe();
     state.caption.unsubscribe = null;
@@ -589,12 +601,15 @@ function selectCaptionJob(job) {
   state.caption.previewWordIdx = 0;
 
   if (job.status === "queued" || job.status === "running") {
+    const targetId = job.id;
     state.caption.unsubscribe = subscribeCaptionJob(
-      job.id,
+      targetId,
       (snapshot) => {
         upsertJobInList(snapshot);
-        state.caption.activeJob = snapshot;
-        renderCaptionWorkbench();
+        if (state.caption.activeJob?.id === targetId) {
+          state.caption.activeJob = snapshot;
+          renderCaptionWorkbench();
+        }
       },
       (err) => {
         els.capActionFeedback.textContent = `Stream error: ${err.message}`;
@@ -604,29 +619,31 @@ function selectCaptionJob(job) {
   renderCaptionWorkbench();
 }
 
-function scheduleCaptionRebuild(patch) {
+function scheduleCaptionRebuild(patch, { preserveCueInputs = false } = {}) {
   const job = state.caption.activeJob;
   if (!job || job.status !== "completed") return;
+  const targetId = job.id;
 
   if (state.caption.rebuildTimer) {
     clearTimeout(state.caption.rebuildTimer);
   }
   state.caption.rebuildTimer = setTimeout(async () => {
     try {
-      const updated = await rebuildCaptionJob(job.id, patch);
+      const updated = await rebuildCaptionJob(targetId, patch);
       upsertJobInList(updated);
+      if (state.caption.activeJob?.id !== targetId) return;
       state.caption.activeJob = updated;
       els.capActionFeedback.textContent = `Rebuilt ${updated.artifacts.settingFile} (${updated.cues.length} cues).`;
-      renderCaptionWorkbench();
+      renderCaptionWorkbench({ preserveCueInputs });
     } catch (err) {
       els.capActionFeedback.textContent = `Rebuild error: ${err.message}`;
     }
   }, 180);
 }
 
-async function refreshCaptionEnvironment() {
+async function refreshCaptionEnvironment(refresh = false) {
   try {
-    const [env, jobs] = await Promise.all([getCaptionEnv(), listCaptionJobs()]);
+    const [env, jobs] = await Promise.all([getCaptionEnv({ refresh }), listCaptionJobs()]);
     state.caption.env = env;
     state.caption.envLoaded = true;
     state.caption.jobs = jobs;
@@ -660,7 +677,7 @@ async function startCaptionJob(sourceMode) {
       aspect: cap.aspect,
       highlightColor: cap.highlightColor,
       maxWordsPerCue: cap.maxWordsPerCue,
-      fps: Number(state.bridge?.fps || 24),
+      fps: Number.parseFloat(String(state.bridge?.fps || "24")) || 24,
     });
     upsertJobInList(job);
     selectCaptionJob(job);
@@ -701,18 +718,40 @@ async function init() {
   }
 }
 
-// Module tab switching
-els.tabs.addEventListener("click", (e) => {
-  const btn = e.target.closest(".tab-btn");
-  if (!btn) return;
+// Module tab switching (click + ARIA roving arrow keys)
+function activateModuleTab(btn) {
   for (const t of els.tabs.querySelectorAll(".tab-btn")) {
-    t.setAttribute("aria-selected", String(t === btn));
+    const selected = t === btn;
+    t.setAttribute("aria-selected", String(selected));
+    t.tabIndex = selected ? 0 : -1;
   }
+  els.panelBody.setAttribute("aria-labelledby", btn.id);
   state.activeModule = btn.dataset.module;
   state.activeCategory = "All";
   state.search = "";
   els.searchInput.value = "";
   render();
+}
+
+els.tabs.addEventListener("click", (e) => {
+  const btn = e.target.closest(".tab-btn");
+  if (!btn) return;
+  activateModuleTab(btn);
+});
+
+els.tabs.addEventListener("keydown", (e) => {
+  if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+  const tabBtns = [...els.tabs.querySelectorAll(".tab-btn")];
+  const idx = tabBtns.indexOf(document.activeElement);
+  if (idx < 0) return;
+  e.preventDefault();
+  let nextIdx = idx;
+  if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabBtns.length;
+  else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabBtns.length) % tabBtns.length;
+  else if (e.key === "Home") nextIdx = 0;
+  else if (e.key === "End") nextIdx = tabBtns.length - 1;
+  tabBtns[nextIdx].focus();
+  activateModuleTab(tabBtns[nextIdx]);
 });
 
 els.searchInput.addEventListener("input", (e) => {
@@ -847,7 +886,15 @@ els.capModel.addEventListener("change", (e) => {
   state.caption.model = e.target.value;
 });
 
-els.capRefreshEnvBtn.addEventListener("click", refreshCaptionEnvironment);
+els.capRefreshEnvBtn.addEventListener("click", () => refreshCaptionEnvironment(true));
+
+els.capResetCuesBtn.addEventListener("click", () => {
+  scheduleCaptionRebuild({
+    resetFromTranscript: true,
+    aspect: state.caption.aspect,
+    maxWordsPerCue: state.caption.maxWordsPerCue,
+  });
+});
 
 els.capFileInput.addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
@@ -918,8 +965,22 @@ els.capApplyBtn.addEventListener("click", async () => {
   }
 });
 
-// Keyboard shortcuts: Ctrl+K for search, Escape to close modal or clear search
+// Keyboard shortcuts: Ctrl+K for search, Escape to close modal, Tab focus trap inside modal
 document.addEventListener("keydown", (e) => {
+  if (!els.macroModal.hidden && e.key === "Tab") {
+    const focusables = [els.closeModalBtn, els.copyMacroBtn];
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+    return;
+  }
+
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     if (!els.toolbar.hidden) {

@@ -43,8 +43,8 @@ export async function fetchMacroSource(filePath) {
   return await res.text();
 }
 
-export async function getCaptionEnv() {
-  const res = await fetch("/api/caption/env");
+export async function getCaptionEnv({ refresh = false } = {}) {
+  const res = await fetch(refresh ? "/api/caption/env?refresh=1" : "/api/caption/env");
   if (!res.ok) {
     throw new Error(`Environment probe failed (HTTP ${res.status})`);
   }
@@ -54,7 +54,7 @@ export async function getCaptionEnv() {
 export async function uploadCaptionMedia(file) {
   const res = await fetch("/api/caption/upload", {
     method: "POST",
-    headers: { "X-File-Name": file.name },
+    headers: { "X-File-Name": encodeURIComponent(file.name) },
     body: file,
   });
   const data = await res.json();

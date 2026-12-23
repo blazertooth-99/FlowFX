@@ -139,7 +139,7 @@ test("sample caption job streams progress, builds .setting/.srt, supports rebuil
     assert.match(settingRes.headers.get("content-disposition") || "", /attachment;/);
     const settingText = await settingRes.text();
     assert.match(settingText, /Halo FlowFX Edited!/);
-    assert.match(settingText, /CharacterLevelStyling/);
+    assert.match(settingText, /StyledTextCLS/);
 
     const srtRes = await fetch(`${srv.baseUrl}/api/caption/jobs/${job.id}/download?format=srt`);
     assert.equal(srtRes.status, 200);
@@ -199,6 +199,66 @@ test("cancelling a queued job transitions it to cancelled without blocking the n
     const sse3 = await fetch(`${srv.baseUrl}/api/caption/jobs/${j3.id}/stream`);
     assert.match(await sse3.text(), /"status":"completed"/);
     assert.ok(j1.id !== j3.id);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("security and validation: malformed URI returns 400, arbitrary filePath rejected, invalid sourceMode/fps rejected, and rebuild clamps end > start", async () => {
+  const srv = await startTestServer({ maxUploadBytes: 1024 });
+  try {
+    // Malformed percent-encoding must return 400 without crashing server
+    const badStatic = await fetch(`${srv.baseUrl}/%E0%A4%A`);
+    assert.equal(badStatic.status, 400);
+    const badJobUrl = await fetch(`${srv.baseUrl}/api/caption/jobs/%E0%A4%A`);
+    assert.equal(badJobUrl.status, 400);
+
+    // Invalid sourceMode -> 400 (no silent fallback to sample)
+    const badMode = await fetch(`${srv.baseUrl}/api/caption/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sourceMode: "bogus" }),
+    });
+    assert.equal(badMode.status, 400);
+
+    // Arbitrary local filePath outside uploadsDir -> 400
+    const injectedPath = await fetch(`${srv.baseUrl}/api/caption/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sourceMode: "file", filePath: "C:\\Windows\\System32\\drivers\\etc\\hosts" }),
+    });
+    assert.equal(injectedPath.status, 400);
+
+    // Non-ASCII URL-encoded upload filename accepted
+    const encodedName = encodeURIComponent("rekaman suara — uji.wav");
+    const nonAsciiUp = await fetch(`${srv.baseUrl}/api/caption/upload`, {
+      method: "POST",
+      headers: { "X-File-Name": encodedName },
+      body: Buffer.from("RIFF0000WAVE"),
+    });
+    assert.equal(nonAsciiUp.status, 200);
+
+    // Create sample job and verify rebuild clamps end >= start + 0.08
+    const r = await fetch(`${srv.baseUrl}/api/caption/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sourceMode: "sample", fps: "29.97 DF" }),
+    });
+    assert.equal(r.status, 202);
+    const { job } = await r.json();
+    assert.equal(job.fps, 29.97);
+    await (await fetch(`${srv.baseUrl}/api/caption/jobs/${job.id}/stream`)).text();
+
+    const rb = await fetch(`${srv.baseUrl}/api/caption/jobs/${job.id}/rebuild`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cues: [{ id: "c1", start: 5.0, end: 1.0, text: "Clamped end", words: [] }],
+      }),
+    });
+    assert.equal(rb.status, 200);
+    const { job: rebuilt } = await rb.json();
+    assert.ok(rebuilt.cues[0].end >= 5.08, `Expected end >= 5.08, got ${rebuilt.cues[0].end}`);
   } finally {
     await srv.close();
   }

@@ -161,23 +161,36 @@ export function buildSrt(cues, options = {}) {
     .join("\n\n") + (list.length > 0 ? "\n" : "");
 }
 
+export function parseFps(raw, fallback = 24) {
+  if (raw === undefined || raw === null || raw === "") return fallback;
+  const match = String(raw).trim().match(/^(\d+(?:\.\d+)?)/);
+  if (!match) return NaN;
+  const value = Number(match[1]);
+  return Number.isFinite(value) && value > 0 ? value : NaN;
+}
+
 function normalizeCueWords(cue) {
+  const cueText = String(cue.text ?? "").trim();
   if (Array.isArray(cue.words) && cue.words.length > 0) {
-    return cue.words;
+    const joined = cue.words.map((w) => String(w.word ?? "").trim()).filter(Boolean).join(" ");
+    if (joined === cueText) {
+      return cue.words;
+    }
   }
-  const tokens = String(cue.text ?? "").trim().split(/\s+/).filter(Boolean);
+  const tokens = cueText.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return [];
-  const duration = Math.max(0.1, Number(cue.end ?? 1) - Number(cue.start ?? 0));
+  const start = Math.max(0, Number(cue.start ?? 0));
+  const duration = Math.max(0.1, Number(cue.end ?? start + 1) - start);
   const step = duration / tokens.length;
   return tokens.map((word, idx) => ({
     word,
-    start: Number(cue.start ?? 0) + idx * step,
-    end: Number(cue.start ?? 0) + (idx + 1) * step,
+    start: start + idx * step,
+    end: start + (idx + 1) * step,
   }));
 }
 
 function buildCharacterStylingEntries(cues, fps, preset, highlightRgb) {
-  const keyframeEntries = [];
+  const frameMap = new Map();
 
   for (const cue of cues) {
     const words = normalizeCueWords(cue);
@@ -201,34 +214,42 @@ function buildCharacterStylingEntries(cues, fps, preset, highlightRgb) {
         // Dim upcoming words after the active spoken word
         for (let j = i + 1; j < spans.length; j += 1) {
           styleLines.push(
-            `{ 2401, ${spans[j].startChar}, ${spans[j].endChar}, Number = 0.72 },`,
-            `{ 2402, ${spans[j].startChar}, ${spans[j].endChar}, Number = 0.76 },`,
-            `{ 2403, ${spans[j].startChar}, ${spans[j].endChar}, Number = 0.84 },`
+            `{ 2401, ${spans[j].startChar}, ${spans[j].endChar}, Value = 0.72 },`,
+            `{ 2402, ${spans[j].startChar}, ${spans[j].endChar}, Value = 0.76 },`,
+            `{ 2403, ${spans[j].startChar}, ${spans[j].endChar}, Value = 0.84 },`
           );
         }
       }
 
       styleLines.push(
-        `{ 2401, ${active.startChar}, ${active.endChar}, Number = ${highlightRgb.r} },`,
-        `{ 2402, ${active.startChar}, ${active.endChar}, Number = ${highlightRgb.g} },`,
-        `{ 2403, ${active.startChar}, ${active.endChar}, Number = ${highlightRgb.b} },`
+        `{ 2401, ${active.startChar}, ${active.endChar}, Value = ${highlightRgb.r} },`,
+        `{ 2402, ${active.startChar}, ${active.endChar}, Value = ${highlightRgb.g} },`,
+        `{ 2403, ${active.startChar}, ${active.endChar}, Value = ${highlightRgb.b} },`
       );
 
       if (preset === "pop-highlight") {
         styleLines.push(
-          `{ 2405, ${active.startChar}, ${active.endChar}, Number = 1.08 },`
+          `{ 2405, ${active.startChar}, ${active.endChar}, Value = 1.08 },`
         );
       }
 
-      keyframeEntries.push(`              [${frame}] = {
-                Value = TextStyleFont {
-                  ${styleLines.join("\n                  ")}
-                },
-              },`);
+      // Deduplicate frames by keeping the latest active word on any colliding integer frame
+      frameMap.set(frame, styleLines);
     }
   }
 
-  return keyframeEntries.join("\n");
+  return [...frameMap.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(
+      ([frame, styleLines]) => `              [${frame}] = {
+                Value = StyledText {
+                  Array = {
+                    ${styleLines.join("\n                    ")}
+                  },
+                },
+              },`
+    )
+    .join("\n");
 }
 
 function buildStyledTextExpression(cues, fps) {
@@ -293,7 +314,8 @@ export function buildCaptionFusionSetting(cues, options = {}) {
 
   const aspect = options.aspect === "9:16" ? "9:16" : "16:9";
   const isVertical = aspect === "9:16";
-  const fps = Math.max(1, Number(options.fps ?? 24));
+  const parsedFps = parseFps(options.fps, 24);
+  const fps = Number.isFinite(parsedFps) ? parsedFps : 24;
   const presetMeta = CAPTION_PRESETS.find((p) => p.id === preset);
   const highlightHex = options.highlightColor || presetMeta.defaultHighlight;
   const highlightRgb = hexToRgbFloat(highlightHex, presetMeta.defaultHighlight);
@@ -365,10 +387,10 @@ export function buildCaptionFusionSetting(cues, options = {}) {
 
   const clsModifier = cfg.hasCls
     ? `
-        captionCLS = CharacterLevelStyling {
+        captionCLS = StyledTextCLS {
           CtrlWZoom = false,
           Inputs = {
-            StyledText = Input {
+            CharacterLevelStyling = Input {
               SourceOp = "captionCLSKeyframes",
               Source = "Value",
             },
@@ -377,7 +399,7 @@ export function buildCaptionFusionSetting(cues, options = {}) {
         captionCLSKeyframes = BezierSpline {
           SplineColor = { Red = 245, Green = 158, Blue = 11 },
           KeyFrames = {
-${clsEntries || `              [0] = { Value = TextStyleFont {}, },`}
+${clsEntries || `              [0] = { Value = StyledText { Array = {}, }, },`}
           },
         },`
     : "";

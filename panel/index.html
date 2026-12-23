@@ -21,13 +21,13 @@
         </header>
 
         <nav class="module-tabs" role="tablist" aria-label="Toolkit modules" id="module-tabs">
-          <button type="button" role="tab" class="tab-btn" data-module="transition" aria-selected="true">Transition</button>
-          <button type="button" role="tab" class="tab-btn" data-module="effect" aria-selected="false">Effects</button>
-          <button type="button" role="tab" class="tab-btn" data-module="motion" aria-selected="false">Motion</button>
-          <button type="button" role="tab" class="tab-btn" data-module="overlay" aria-selected="false">Overlay</button>
-          <button type="button" role="tab" class="tab-btn" data-module="sfx" aria-selected="false">SFX</button>
-          <button type="button" role="tab" class="tab-btn" data-module="caption" aria-selected="false">Caption</button>
-          <button type="button" role="tab" class="tab-btn" data-module="roto" aria-selected="false">Roto</button>
+          <button type="button" role="tab" id="tab-transition" aria-controls="panel-body" class="tab-btn" data-module="transition" aria-selected="true" tabindex="0">Transition</button>
+          <button type="button" role="tab" id="tab-effect" aria-controls="panel-body" class="tab-btn" data-module="effect" aria-selected="false" tabindex="-1">Effects</button>
+          <button type="button" role="tab" id="tab-motion" aria-controls="panel-body" class="tab-btn" data-module="motion" aria-selected="false" tabindex="-1">Motion</button>
+          <button type="button" role="tab" id="tab-overlay" aria-controls="panel-body" class="tab-btn" data-module="overlay" aria-selected="false" tabindex="-1">Overlay</button>
+          <button type="button" role="tab" id="tab-sfx" aria-controls="panel-body" class="tab-btn" data-module="sfx" aria-selected="false" tabindex="-1">SFX</button>
+          <button type="button" role="tab" id="tab-caption" aria-controls="panel-body" class="tab-btn" data-module="caption" aria-selected="false" tabindex="-1">Caption</button>
+          <button type="button" role="tab" id="tab-roto" aria-controls="panel-body" class="tab-btn" data-module="roto" aria-selected="false" tabindex="-1">Roto</button>
         </nav>
 
         <div class="toolbar" id="library-toolbar">
@@ -44,7 +44,7 @@
           <div class="category-chips" id="category-chips" role="group" aria-label="Filter by category"></div>
         </div>
 
-        <main class="panel-body" id="panel-body">
+        <main class="panel-body" id="panel-body" role="tabpanel" aria-labelledby="tab-transition">
           <div class="state-box" id="loading-state">Loading local manifest...</div>
           <div class="state-box state-error" id="error-state" hidden></div>
           <div class="state-box" id="empty-state" hidden>
@@ -197,7 +197,10 @@
               <div class="caption-block">
                 <div class="block-header">
                   <span class="field-heading">Caption cues</span>
-                  <span class="mono-meta" id="caption-cue-count">0 cues</span>
+                  <div class="stage-controls">
+                    <button type="button" class="link-btn" id="caption-reset-cues-btn" hidden>Reset from transcript</button>
+                    <span class="mono-meta" id="caption-cue-count">0 cues</span>
+                  </div>
                 </div>
 
                 <div class="state-box state-error" id="caption-error-state" hidden role="alert"></div>

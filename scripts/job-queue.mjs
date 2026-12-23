@@ -1,42 +1,89 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import {
   CAPTION_PRESETS,
   getSampleTranscript,
   groupWordsIntoCues,
   buildSrt,
   buildCaptionFusionSetting,
+  parseFps,
 } from "./caption-builder.mjs";
+
+export const ALLOWED_MEDIA_EXTS = new Set([
+  ".mp4",
+  ".mov",
+  ".mkv",
+  ".webm",
+  ".wav",
+  ".mp3",
+  ".m4a",
+  ".flac",
+  ".ogg",
+]);
 
 const VALID_PRESETS = new Set(CAPTION_PRESETS.map((p) => p.id));
 const VALID_MODELS = new Set(["tiny", "base", "small", "medium"]);
 const VALID_LANGS = new Set(["auto", "id", "en"]);
+const VALID_SOURCES = new Set(["file", "resolve", "sample"]);
 const MAX_HISTORY = 15;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function runSyncCommand(cmd, args, timeout = 2500) {
+export function isPathInside(baseDir, targetPath) {
+  const base = path.resolve(baseDir);
+  const target = path.resolve(targetPath);
+  const normBase = process.platform === "win32" ? base.toLowerCase() : base;
+  const normTarget = process.platform === "win32" ? target.toLowerCase() : target;
+  const rel = path.relative(normBase, normTarget);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+function runAsyncCommand(cmd, args, timeout = 3000) {
+  return new Promise((resolve) => {
+    execFile(
+      cmd,
+      args,
+      { encoding: "utf8", timeout, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        resolve({
+          ok: !err,
+          stdout: (stdout || "").trim(),
+          stderr: (stderr || "").trim(),
+        });
+      }
+    );
+  });
+}
+
+function killProcessTree(child) {
+  if (!child || !child.pid) return;
+  if (process.platform === "win32") {
+    try {
+      spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true });
+      return;
+    } catch {
+      // Fallback to direct kill
+    }
+  }
   try {
-    const res = spawnSync(cmd, args, {
-      encoding: "utf8",
-      timeout,
-      windowsHide: true,
-    });
-    return {
-      ok: !res.error && res.status === 0,
-      stdout: (res.stdout || "").trim(),
-      stderr: (res.stderr || "").trim(),
-    };
+    child.kill();
   } catch {
-    return { ok: false, stdout: "", stderr: "" };
+    // Process already exited
   }
 }
 
-export function discoverPythonRuntime(rootDir) {
+const pythonCache = new Map();
+
+export async function discoverPythonRuntime(rootDir, { refresh = false } = {}) {
+  const cacheKey = path.resolve(rootDir);
+  if (!refresh && pythonCache.has(cacheKey)) {
+    return pythonCache.get(cacheKey);
+  }
+
   const candidates = [];
   if (process.env.FLOWFX_PYTHON) {
     candidates.push({ cmd: process.env.FLOWFX_PYTHON, args: [] });
@@ -50,28 +97,41 @@ export function discoverPythonRuntime(rootDir) {
   candidates.push({ cmd: "python3", args: [] });
 
   for (const cand of candidates) {
-    const check = runSyncCommand(cand.cmd, [...cand.args, "-c", "import sys; print(sys.version.split()[0])"]);
+    const check = await runAsyncCommand(
+      cand.cmd,
+      [...cand.args, "-c", "import sys; print(sys.version.split()[0])"],
+      2500
+    );
     if (check.ok && /^\d+\.\d+/.test(check.stdout)) {
-      return {
+      const found = {
         available: true,
         cmd: cand.cmd,
         prefixArgs: cand.args,
         version: check.stdout.split(/\s+/)[0],
       };
+      pythonCache.set(cacheKey, found);
+      return found;
     }
   }
 
-  return { available: false, cmd: null, prefixArgs: [], version: null };
+  const missing = { available: false, cmd: null, prefixArgs: [], version: null };
+  pythonCache.set(cacheKey, missing);
+  return missing;
 }
 
-function detectFfmpeg() {
-  return runSyncCommand("ffmpeg", ["-version"], 2500).ok;
+async function detectFfmpeg() {
+  const res = await runAsyncCommand("ffmpeg", ["-version"], 2500);
+  return res.ok;
 }
 
-function detectGpuName() {
-  const res = runSyncCommand("nvidia-smi", ["--query-gpu=name", "--format=csv,noheader"], 2500);
+async function detectGpuName() {
+  const res = await runAsyncCommand(
+    "nvidia-smi",
+    ["--query-gpu=name", "--format=csv,noheader"],
+    2500
+  );
   if (res.ok && res.stdout) {
-    return res.stdout.splitlines ? res.stdout.splitlines()[0] : res.stdout.split(/\r?\n/)[0].trim();
+    return res.stdout.split(/\r?\n/)[0].trim();
   }
   return null;
 }
@@ -83,6 +143,7 @@ export function createCaptionQueue({
   sampleStepDelayMs = 150,
 }) {
   const baseDir = captionsDir || path.join(rootDir, "dist", "captions");
+  const uploadsDir = path.join(baseDir, "uploads");
   fs.mkdirSync(baseDir, { recursive: true });
 
   const jobs = new Map();
@@ -115,6 +176,7 @@ export function createCaptionQueue({
       message: job.message,
       error: job.error,
       isSample: job.isSample,
+      manuallyEdited: job.manuallyEdited,
       sourceMode: job.sourceMode,
       sourceName: job.sourceName,
       language: job.language,
@@ -170,16 +232,25 @@ export function createCaptionQueue({
     };
   }
 
-  async function probeEnvironment() {
-    const py = discoverPythonRuntime(rootDir);
-    const ffmpegAvailable = detectFfmpeg();
-    let gpuName = detectGpuName();
+  async function probeEnvironment({ refresh = false } = {}) {
+    const [py, ffmpegAvailable, detectedGpu, bridgeStatus] = await Promise.all([
+      discoverPythonRuntime(rootDir, { refresh }),
+      detectFfmpeg(),
+      detectGpuName(),
+      runResolveBridge ? runResolveBridge({ action: "status" }) : Promise.resolve({ available: false }),
+    ]);
+
+    let gpuName = detectedGpu;
     let fasterWhisperAvailable = false;
     let cudaAvailable = false;
 
     if (py.available) {
       const workerScript = path.join(rootDir, "workers", "caption_worker.py");
-      const probeRes = runSyncCommand(py.cmd, [...py.prefixArgs, workerScript, "--probe"], 5000);
+      const probeRes = await runAsyncCommand(
+        py.cmd,
+        [...py.prefixArgs, workerScript, "--probe"],
+        15000
+      );
       if (probeRes.ok && probeRes.stdout) {
         try {
           const parsed = JSON.parse(probeRes.stdout);
@@ -192,17 +263,14 @@ export function createCaptionQueue({
       }
     }
 
-    let resolveConnected = false;
-    if (runResolveBridge) {
-      const status = await runResolveBridge({ action: "status" });
-      resolveConnected = Boolean(status?.available);
-    }
-
-    const installHint = !py.available
-      ? "Install Python 3.11+ and create .venv: python -m venv .venv && .venv\\Scripts\\pip install -r workers/requirements.txt"
-      : !fasterWhisperAvailable
-        ? "Install local Whisper worker: pip install -r workers/requirements.txt"
-        : "Offline faster-whisper worker ready.";
+    const resolveConnected = Boolean(bridgeStatus?.available);
+    const installHint = !ffmpegAvailable
+      ? "FFmpeg not found in PATH. Install FFmpeg and restart FlowFX."
+      : !py.available
+        ? "Install Python 3.11+ and create .venv: python -m venv .venv && .venv\\Scripts\\pip install -r workers/requirements.txt"
+        : !fasterWhisperAvailable
+          ? "Install local Whisper worker: pip install -r workers/requirements.txt"
+          : "Offline faster-whisper worker ready.";
 
     return {
       pythonAvailable: py.available,
@@ -299,7 +367,7 @@ export function createCaptionQueue({
   }
 
   async function runWorkerJob(job) {
-    const py = discoverPythonRuntime(rootDir);
+    const py = await discoverPythonRuntime(rootDir);
     if (!py.available) {
       throw new Error(
         "Python runtime not found. Install Python 3.11+ and run: pip install -r workers/requirements.txt"
@@ -376,7 +444,7 @@ export function createCaptionQueue({
               workerError = msg.error || "Caption worker failed.";
             }
           } catch {
-            // Ignore non-JSON stdout noise from underlying libraries
+            // Ignore non-JSON stdout lines from underlying libraries
           }
         }
       });
@@ -392,7 +460,10 @@ export function createCaptionQueue({
           return;
         }
         if (code !== 0 || workerError || !completionPayload) {
-          const detail = workerError || stderrBuf.trim().split(/\r?\n/).slice(-2).join(" | ") || `Worker exited with code ${code}`;
+          const detail =
+            workerError ||
+            stderrBuf.trim().split(/\r?\n/).slice(-2).join(" | ") ||
+            `Worker exited with code ${code}`;
           reject(new Error(detail));
           return;
         }
@@ -404,7 +475,8 @@ export function createCaptionQueue({
           job.detectedLanguage = transcript.language || job.language;
           job.durationSec = Number(transcript.durationSec || 0);
           job.timelineOffsetSec = Number(transcript.timelineOffsetSec || 0);
-          job.fps = Number(transcript.fps || job.fps || 24);
+          const parsedFps = parseFps(transcript.fps, job.fps || 24);
+          job.fps = Number.isFinite(parsedFps) ? parsedFps : job.fps;
           job.device = transcript.device || "cpu";
 
           job.stage = "build";
@@ -434,24 +506,58 @@ export function createCaptionQueue({
   }
 
   function createJob(params = {}) {
-    const sourceMode = ["file", "resolve", "sample"].includes(params.sourceMode)
-      ? params.sourceMode
-      : "sample";
+    const sourceMode = params.sourceMode ?? "sample";
+    if (!VALID_SOURCES.has(sourceMode)) {
+      const err = new Error(`Invalid sourceMode: ${sourceMode}`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    let safeInputPath = null;
+    if (sourceMode === "file") {
+      if (!params.filePath || typeof params.filePath !== "string") {
+        const err = new Error("Missing uploaded filePath for local file source.");
+        err.statusCode = 400;
+        throw err;
+      }
+      const resolved = path.resolve(params.filePath);
+      const ext = path.extname(resolved).toLowerCase();
+      if (!isPathInside(uploadsDir, resolved) || !ALLOWED_MEDIA_EXTS.has(ext) || !fs.existsSync(resolved)) {
+        const err = new Error("filePath must reference an uploaded media file inside the FlowFX uploads directory.");
+        err.statusCode = 400;
+        throw err;
+      }
+      safeInputPath = resolved;
+    }
+
     const preset = params.preset || "pop-highlight";
     if (!VALID_PRESETS.has(preset)) {
-      throw new Error(`Invalid preset: ${preset}`);
+      const err = new Error(`Invalid preset: ${preset}`);
+      err.statusCode = 400;
+      throw err;
     }
     const model = params.model || "small";
     if (!VALID_MODELS.has(model)) {
-      throw new Error(`Invalid Whisper model: ${model}`);
+      const err = new Error(`Invalid Whisper model: ${model}`);
+      err.statusCode = 400;
+      throw err;
     }
     const language = params.language || "auto";
     if (!VALID_LANGS.has(language)) {
-      throw new Error(`Invalid language: ${language}`);
+      const err = new Error(`Invalid language: ${language}`);
+      err.statusCode = 400;
+      throw err;
     }
+
+    const fps = parseFps(params.fps, 24);
+    if (!Number.isFinite(fps)) {
+      const err = new Error(`Invalid fps value: ${params.fps}`);
+      err.statusCode = 400;
+      throw err;
+    }
+
     const aspect = params.aspect === "9:16" ? "9:16" : "16:9";
     const presetMeta = CAPTION_PRESETS.find((p) => p.id === preset);
-
     const id = `cap-${Date.now().toString(36)}-${crypto.randomBytes(2).toString("hex")}`;
     const now = new Date().toISOString();
 
@@ -463,22 +569,26 @@ export function createCaptionQueue({
       message: "Queued",
       error: null,
       isSample: sourceMode === "sample",
+      manuallyEdited: false,
       sourceMode,
-      inputPath: params.filePath || null,
+      inputPath: safeInputPath,
       sourceName:
         sourceMode === "sample"
           ? "Bilingual Sample (ID + EN)"
           : sourceMode === "resolve"
             ? "Resolve Active Timeline"
-            : path.basename(params.filePath || "Local Media"),
+            : path.basename(safeInputPath),
       language,
       detectedLanguage: null,
       model,
       preset,
       aspect,
       highlightColor: params.highlightColor || presetMeta.defaultHighlight,
-      maxWordsPerCue: Math.max(1, Math.min(8, Number(params.maxWordsPerCue ?? (aspect === "9:16" ? 3 : 4)))),
-      fps: Math.max(1, Number(params.fps ?? 24)),
+      maxWordsPerCue: Math.max(
+        1,
+        Math.min(8, Number(params.maxWordsPerCue ?? (aspect === "9:16" ? 3 : 4)))
+      ),
+      fps,
       trackIndex: Math.max(1, Number(params.trackIndex ?? 1)),
       useInOut: params.useInOut !== false,
       localOnly: Boolean(params.localOnly),
@@ -542,19 +652,36 @@ export function createCaptionQueue({
       job.highlightColor = patch.highlightColor;
     }
     if (patch.fps !== undefined) {
-      job.fps = Math.max(1, Number(patch.fps));
+      const parsedFps = parseFps(patch.fps, NaN);
+      if (!Number.isFinite(parsedFps)) {
+        const err = new Error(`Invalid fps value: ${patch.fps}`);
+        err.statusCode = 400;
+        throw err;
+      }
+      job.fps = parsedFps;
     }
 
     if (Array.isArray(patch.cues)) {
-      job.cues = patch.cues.map((c, idx) => ({
-        id: c.id || `cue-${idx + 1}`,
-        index: idx,
-        start: Math.max(0, Number(c.start ?? 0)),
-        end: Math.max(0.08, Number(c.end ?? 0.5)),
-        text: String(c.text ?? "").trim(),
-        words: Array.isArray(c.words) ? c.words : [],
-      }));
-    } else if (patch.maxWordsPerCue !== undefined || patch.aspect !== undefined) {
+      job.manuallyEdited = true;
+      job.cues = patch.cues.map((c, idx) => {
+        const start = Math.max(0, Number(c.start ?? 0));
+        const end = Math.max(start + 0.08, Number(c.end ?? start + 0.5));
+        const text = String(c.text ?? "").trim();
+        const rawWords = Array.isArray(c.words) ? c.words : [];
+        const joined = rawWords.map((w) => String(w.word ?? "").trim()).filter(Boolean).join(" ");
+        return {
+          id: c.id || `cue-${idx + 1}`,
+          index: idx,
+          start,
+          end,
+          text,
+          words: joined === text ? rawWords : [],
+        };
+      });
+    } else if (patch.resetFromTranscript || (!job.manuallyEdited && (patch.maxWordsPerCue !== undefined || patch.aspect !== undefined))) {
+      if (patch.resetFromTranscript) {
+        job.manuallyEdited = false;
+      }
       if (patch.maxWordsPerCue !== undefined) {
         job.maxWordsPerCue = Math.max(1, Math.min(8, Number(patch.maxWordsPerCue)));
       }
@@ -564,6 +691,8 @@ export function createCaptionQueue({
           maxWordsPerCue: job.maxWordsPerCue,
         });
       }
+    } else if (patch.maxWordsPerCue !== undefined) {
+      job.maxWordsPerCue = Math.max(1, Math.min(8, Number(patch.maxWordsPerCue)));
     }
 
     writeCaptionOutputs(job);
@@ -596,11 +725,7 @@ export function createCaptionQueue({
     job.updatedAt = new Date().toISOString();
 
     if (runningJobId === id && activeChild) {
-      try {
-        activeChild.kill();
-      } catch {
-        // Process already exited
-      }
+      killProcessTree(activeChild);
     }
 
     emitJob(job);
@@ -625,13 +750,25 @@ export function createCaptionQueue({
     const job = jobs.get(id);
     if (!job || !job.artifacts) return null;
     if (format === "setting") {
-      return { filePath: job.artifacts.settingPath, fileName: job.artifacts.settingFile, mime: "text/plain; charset=utf-8" };
+      return {
+        filePath: job.artifacts.settingPath,
+        fileName: job.artifacts.settingFile,
+        mime: "text/plain; charset=utf-8",
+      };
     }
     if (format === "srt") {
-      return { filePath: job.artifacts.srtPath, fileName: job.artifacts.srtFile, mime: "application/x-subrip; charset=utf-8" };
+      return {
+        filePath: job.artifacts.srtPath,
+        fileName: job.artifacts.srtFile,
+        mime: "application/x-subrip; charset=utf-8",
+      };
     }
     if (format === "json") {
-      return { filePath: job.artifacts.cuesPath, fileName: "cues.json", mime: "application/json; charset=utf-8" };
+      return {
+        filePath: job.artifacts.cuesPath,
+        fileName: "cues.json",
+        mime: "application/json; charset=utf-8",
+      };
     }
     return null;
   }
@@ -640,11 +777,7 @@ export function createCaptionQueue({
     disposed = true;
     pendingIds.length = 0;
     if (activeChild) {
-      try {
-        activeChild.kill();
-      } catch {
-        // Ignore already closed child
-      }
+      killProcessTree(activeChild);
     }
     subscribers.clear();
   }

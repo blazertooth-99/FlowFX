@@ -8,9 +8,29 @@ Requires DaVinci Resolve Studio with External Scripting enabled.
 
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
+
+
+def parse_fps(raw, default: float = 24.0) -> float:
+    match = re.match(r"^\s*(\d+(?:\.\d+)?)", str(raw or ""))
+    if not match:
+        return default
+    val = float(match.group(1))
+    return val if val > 0 else default
+
+
+def frames_to_timecode(total_frames: int, fps: float) -> str:
+    rate = max(1, int(round(fps)))
+    frames = max(0, int(total_frames))
+    f = frames % rate
+    total_sec = frames // rate
+    s = total_sec % 60
+    m = (total_sec // 60) % 60
+    h = total_sec // 3600
+    return f"{h:02d}:{m:02d}:{s:02d}:{f:02d}"
 
 
 def load_resolve():
@@ -145,11 +165,7 @@ def apply_media_asset(project, timeline, payload, root_dir: Path):
 
 
 def get_timeline_audio_meta(project, timeline, track_index: int = 1, use_in_out: bool = True):
-    fps_raw = timeline.GetSetting("timelineFrameRate") or "24"
-    try:
-        fps = float(fps_raw)
-    except ValueError:
-        fps = 24.0
+    fps = parse_fps(timeline.GetSetting("timelineFrameRate"), 24.0)
 
     start_frame = int(timeline.GetStartFrame())
     end_frame = int(timeline.GetEndFrame())
@@ -212,11 +228,23 @@ def apply_caption_macro(resolve, project, timeline, payload, root_dir: Path):
     if not rel_path:
         raise ValueError("Missing filePath in payload.")
 
+    captions_root = (root_dir / "dist" / "captions").resolve()
     macro_path = Path(rel_path)
     if not macro_path.is_absolute():
         macro_path = (root_dir / rel_path).resolve()
+    else:
+        macro_path = macro_path.resolve()
+
+    if os.path.commonpath([str(captions_root), str(macro_path)]) != str(captions_root):
+        raise ValueError("Caption macro path must reside inside dist/captions.")
     if not macro_path.is_file():
         raise FileNotFoundError(f"Caption macro not found: {macro_path}")
+
+    timeline_offset = float(payload.get("timelineOffsetSec") or 0.0)
+    if timeline_offset > 0 and hasattr(timeline, "SetCurrentTimecode"):
+        fps = parse_fps(timeline.GetSetting("timelineFrameRate"), 24.0)
+        target_frame = int(timeline.GetStartFrame()) + int(round(timeline_offset * fps))
+        timeline.SetCurrentTimecode(frames_to_timecode(target_frame, fps))
 
     item = timeline.InsertFusionCompositionIntoTimeline()
     if not item:

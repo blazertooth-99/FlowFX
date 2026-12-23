@@ -13,7 +13,7 @@ Dark studio neutral ground matches DaVinci Resolve's Edit and Fusion panels so t
   --bg-surface: #20242d;
   --bg-surface-2: #2a2f3a;
   --border: #373e4c;
-  --border-control: #647087;
+  --border-control: #75839c;
   --text-primary: #f1f4f9;
   --text-secondary: #a5b0c4;
   --text-muted: #98a3b8;
@@ -42,7 +42,7 @@ Dark studio neutral ground matches DaVinci Resolve's Edit and Fusion panels so t
 | `#14b8a6` on `#20242d` | 6.24:1 | Pass AA |
 | `#22c55e` on `#181b22` | 7.56:1 | Pass AA / AAA |
 | `#f87171` on `#20242d` | 5.62:1 | Pass AA |
-| `#647087` on `#20242d` (control borders) | 3.11:1 | Pass Non-Text 3:1 |
+| `#75839c` on `#2a2f3a` (control borders) | 3.50:1 | Pass Non-Text 3:1 |
 
 ## Typography
 

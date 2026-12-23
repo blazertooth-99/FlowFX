@@ -134,8 +134,8 @@ def extract_from_resolve(
     out = Path(output_wav).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    # Single continuous clip can be trimmed directly without a filter graph
-    if len(segments) == 1:
+    # Single continuous clip starting at Mark-In can be trimmed directly without a filter graph
+    if len(segments) == 1 and float(segments[0].get("relativeStartSec", 0.0)) <= 0.01:
         seg = segments[0]
         src_path = Path(seg["filePath"])
         if not src_path.is_file():

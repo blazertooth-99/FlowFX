@@ -20,6 +20,9 @@ if str(ROOT_DIR) not in sys.path:
 from workers.audio_extractor import extract_from_file, extract_from_resolve
 
 
+_DLL_HANDLES: List[Any] = []
+
+
 def emit(payload: Dict[str, Any]) -> None:
     print(json.dumps(payload, ensure_ascii=False), flush=True)
 
@@ -41,7 +44,7 @@ def bootstrap_windows_cuda_dlls() -> List[str]:
             continue
         for bin_dir in nvidia_dir.glob("*/bin"):
             if bin_dir.is_dir():
-                os.add_dll_directory(str(bin_dir))
+                _DLL_HANDLES.append(os.add_dll_directory(str(bin_dir)))
                 added.append(str(bin_dir))
     return added
 
@@ -128,6 +131,15 @@ def load_whisper_model(
 
 def run_job(config: Dict[str, Any]) -> None:
     bootstrap_windows_cuda_dlls()
+    probe = run_probe()
+    if not probe["fasterWhisper"]:
+        raise RuntimeError(
+            "faster-whisper is not installed in this Python environment. "
+            "Run: pip install -r workers/requirements.txt"
+        )
+    if not probe["ffmpeg"]:
+        raise RuntimeError("FFmpeg not found in PATH. Install FFmpeg and restart FlowFX.")
+
     output_dir = Path(config["outputDir"]).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     wav_path = output_dir / "source_16k.wav"
@@ -156,13 +168,6 @@ def run_job(config: Dict[str, Any]) -> None:
     language = config.get("language", "auto")
     local_only = bool(config.get("localOnly", False))
     models_dir = config.get("localModelsDir") or os.environ.get("FLOWFX_WHISPER_MODELS_DIR") or None
-
-    probe = run_probe()
-    if not probe["fasterWhisper"]:
-        raise RuntimeError(
-            "faster-whisper is not installed in this Python environment. "
-            "Run: pip install -r workers/requirements.txt"
-        )
 
     device = probe["recommendedDevice"]
     emit(

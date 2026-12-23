@@ -4,7 +4,7 @@
   --bg-surface: #20242d;
   --bg-surface-2: #2a2f3a;
   --border: #373e4c;
-  --border-control: #647087;
+  --border-control: #75839c;
   --text-primary: #f1f4f9;
   --text-secondary: #a5b0c4;
   --text-muted: #98a3b8;
@@ -231,7 +231,7 @@ button:disabled {
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 11px;
-  min-height: 34px;
+  min-height: 44px;
   padding: 5px 10px;
   border-radius: 4px;
   transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
@@ -549,17 +549,17 @@ button:disabled {
 }
 
 .btn-secondary {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--bg-surface-2);
   color: var(--text-primary);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  border-color: var(--text-secondary);
+  border-color: var(--text-primary);
 }
 
 .btn-compact {
-  min-height: 36px;
+  min-height: 44px;
   font-size: 12px;
 }
 
@@ -1271,7 +1271,7 @@ button:disabled {
 }
 
 .seg-btn {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 10px;
   border-radius: 5px;
   border: 1px solid var(--border-control);
@@ -1503,16 +1503,17 @@ button:disabled {
 }
 
 .swatch-btn {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
+  padding: 7px;
   border-radius: 50%;
-  border: 2px solid var(--border-control);
+  border: 1px solid transparent;
   background: var(--swatch);
+  background-clip: content-box;
 }
 
 .swatch-btn.active {
-  border-color: var(--text-primary);
-  box-shadow: 0 0 0 2px var(--bg-panel), 0 0 0 4px var(--accent);
+  border-color: var(--accent);
 }
 
 .env-strip {
@@ -1549,8 +1550,8 @@ button:disabled {
   color: var(--teal);
   font-family: var(--font-mono);
   font-size: 11px;
-  padding: 4px 6px;
-  min-height: 32px;
+  padding: 4px 8px;
+  min-height: 44px;
 }
 
 .link-btn:hover {
@@ -1661,7 +1662,7 @@ button:disabled {
 
 .cue-input {
   width: 100%;
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 10px;
   border-radius: 5px;
   border: 1px solid var(--border-control);
@@ -1696,7 +1697,7 @@ button:disabled {
   min-height: 44px;
   padding: 8px 10px;
   border-radius: 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--bg-surface);
   color: var(--text-primary);
   display: flex;
@@ -1731,11 +1732,13 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .preview-clip,
-  .mg-progress-fill,
-  .mg-el {
-    animation: none !important;
-    transition: none !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
