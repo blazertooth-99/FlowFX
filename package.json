@@ -8,6 +8,7 @@
     "generate": "node scripts/generate-templates.mjs",
     "build:drfx": "node scripts/build-drfx.mjs",
     "build": "npm run generate && npm run build:drfx",
-    "dev": "node scripts/dev-server.mjs"
+    "dev": "node scripts/dev-server.mjs",
+    "test": "node --test tests/*.test.mjs"
   }
 }
