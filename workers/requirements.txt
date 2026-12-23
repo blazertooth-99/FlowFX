@@ -1,0 +1,12 @@
+# FlowFX Phase 2: Local Auto Caption Python Worker Dependencies
+# Install inside a project virtual environment:
+#   python -m venv .venv
+#   .venv\Scripts\activate
+#   pip install -r workers/requirements.txt
+
+faster-whisper>=1.0.3
+
+# Optional NVIDIA CUDA 12 runtime DLLs for Windows GPUs (e.g., RTX 4050)
+# Uncomment if CUDA/cuDNN 9 is not installed system-wide:
+# nvidia-cublas-cu12>=12.4
+# nvidia-cudnn-cu12>=9.1

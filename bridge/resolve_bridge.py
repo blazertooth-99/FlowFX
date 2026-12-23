@@ -144,6 +144,114 @@ def apply_media_asset(project, timeline, payload, root_dir: Path):
     }
 
 
+def get_timeline_audio_meta(project, timeline, track_index: int = 1, use_in_out: bool = True):
+    fps_raw = timeline.GetSetting("timelineFrameRate") or "24"
+    try:
+        fps = float(fps_raw)
+    except ValueError:
+        fps = 24.0
+
+    start_frame = int(timeline.GetStartFrame())
+    end_frame = int(timeline.GetEndFrame())
+    in_out_start = start_frame
+    in_out_end = end_frame
+
+    if use_in_out and hasattr(timeline, "GetMarkInOut"):
+        marks = timeline.GetMarkInOut() or {}
+        audio_marks = marks.get("audio") or marks.get("video") or {}
+        if isinstance(audio_marks, dict):
+            if audio_marks.get("in") is not None:
+                in_out_start = start_frame + int(audio_marks["in"])
+            if audio_marks.get("out") is not None:
+                in_out_end = start_frame + int(audio_marks["out"])
+
+    items = timeline.GetItemListInTrack("audio", int(track_index)) or []
+    segments = []
+    for item in items:
+        item_start = int(item.GetStart())
+        item_end = int(item.GetEnd())
+        if item_end <= in_out_start or item_start >= in_out_end:
+            continue
+
+        mp_item = item.GetMediaPoolItem()
+        if not mp_item:
+            continue
+        file_path = mp_item.GetClipProperty("File Path")
+        if not file_path:
+            continue
+
+        clip_left_offset = int(item.GetLeftOffset()) if hasattr(item, "GetLeftOffset") else 0
+        overlap_start = max(item_start, in_out_start)
+        overlap_end = min(item_end, in_out_end)
+        trim_in_frames = clip_left_offset + (overlap_start - item_start)
+        dur_frames = max(1, overlap_end - overlap_start)
+
+        segments.append(
+            {
+                "name": item.GetName(),
+                "filePath": file_path,
+                "sourceStartSec": round(trim_in_frames / fps, 3),
+                "sourceEndSec": round((trim_in_frames + dur_frames) / fps, 3),
+                "durationSec": round(dur_frames / fps, 3),
+                "relativeStartSec": round((overlap_start - in_out_start) / fps, 3),
+            }
+        )
+
+    return {
+        "project": project.GetName(),
+        "timeline": timeline.GetName(),
+        "fps": fps,
+        "timelineOffsetSec": round(max(0, in_out_start - start_frame) / fps, 3),
+        "trackIndex": int(track_index),
+        "segments": segments,
+    }
+
+
+def apply_caption_macro(resolve, project, timeline, payload, root_dir: Path):
+    rel_path = payload.get("filePath")
+    if not rel_path:
+        raise ValueError("Missing filePath in payload.")
+
+    macro_path = Path(rel_path)
+    if not macro_path.is_absolute():
+        macro_path = (root_dir / rel_path).resolve()
+    if not macro_path.is_file():
+        raise FileNotFoundError(f"Caption macro not found: {macro_path}")
+
+    item = timeline.InsertFusionCompositionIntoTimeline()
+    if not item:
+        raise RuntimeError("Failed to insert Fusion Composition at playhead.")
+
+    time.sleep(0.35)
+    fu = resolve.Fusion()
+    comp = fu.GetCurrentComp() if fu else None
+    if not comp:
+        raise RuntimeError(
+            "Inserted Fusion Composition, but no active Fusion comp was returned. Open the Fusion page or retry."
+        )
+
+    macro_data = fu.readfile(str(macro_path))
+    if not macro_data:
+        raise RuntimeError(f"Could not read caption macro file: {macro_path}")
+
+    comp.StartUndo("FlowFX Apply Auto Captions")
+    comp.Paste(macro_data)
+    comp.EndUndo()
+
+    expected_duration = float(payload.get("durationSec") or 0)
+    return {
+        "applied": True,
+        "timelineItem": item.GetName(),
+        "insertedAt": timeline.GetCurrentTimecode(),
+        "expectedDurationSec": round(expected_duration, 2),
+        "macroPath": str(macro_path),
+        "actionNote": (
+            f"Extend the inserted Fusion Composition clip on the Edit page to {expected_duration:.2f}s "
+            "(Resolve API inserts a fixed default-length generator), or import the matching .srt onto a Subtitle Track."
+        ),
+    }
+
+
 def main():
     root_dir = Path(__file__).resolve().parent.parent
     raw = sys.stdin.read().strip() if not sys.argv[1:] else sys.argv[1]
@@ -171,6 +279,21 @@ def main():
             else:
                 raise ValueError(f"Unsupported kind: {kind}")
 
+            print(json.dumps({"ok": True, "data": res}))
+            return
+
+        if action == "extract_audio_meta":
+            res = get_timeline_audio_meta(
+                project,
+                timeline,
+                track_index=int(request.get("trackIndex", 1)),
+                use_in_out=bool(request.get("useInOut", True)),
+            )
+            print(json.dumps({"ok": True, "data": res}))
+            return
+
+        if action == "apply_caption":
+            res = apply_caption_macro(resolve, project, timeline, request, root_dir)
             print(json.dumps({"ok": True, "data": res}))
             return
 
