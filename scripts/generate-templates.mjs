@@ -804,9 +804,445 @@ function buildEffectSetting(spec) {
 `;
 }
 
-// Generates a starter Fusion Title (Text+) macro with AnimCurves pop/slide entrance
-function buildMotionTitleSetting(spec) {
+// Generates aspect-safe Fusion Motion Graphics .setting macros across 5 archetypes
+function buildMotionSetting(spec) {
   const opName = `FlowFX_${toSafeId(spec.name)}`;
+  const archetype = spec.archetype || "title";
+  const accent = spec.accent || { r: 0.961, g: 0.62, b: 0.043 };
+  const fontSize = spec.fontSize ?? 0.085;
+  const posX = spec.posX ?? 0.5;
+  const posY = spec.posY ?? 0.5;
+  const hasSubtitle = Boolean(spec.subtitleText);
+
+  if (archetype === "progress_bar") {
+    const barY = spec.posY ?? 0.96;
+    const barHeight = spec.barHeight ?? 0.012;
+    const barWidth = spec.barWidth ?? 1.0;
+    const showTrack = spec.showTrack !== false;
+    const showLabel = Boolean(spec.showLabel);
+
+    const trackNodes = showTrack
+      ? `
+        trackMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = ${barWidth}, },
+            Height = Input { Value = ${barHeight}, },
+            Center = Input { Value = { 0.5, ${barY} }, },
+            CornerRadius = Input { Value = ${spec.cornerRadius ?? 0}, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 40 } },
+        },
+        trackBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.125, },
+            TopLeftGreen = Input { Value = 0.141, },
+            TopLeftBlue = Input { Value = 0.176, },
+            TopLeftAlpha = Input { Value = 0.85, },
+            EffectMask = Input { SourceOp = "trackMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 40 } },
+        },`
+      : `
+        trackBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftAlpha = Input { Value = 0, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 40 } },
+        },`;
+
+    const labelNodes = showLabel
+      ? `
+        stepLabel = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "${spec.sampleText}", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Bold", },
+            Size = Input { Value = 0.036, },
+            Center = Input { Value = { 0.18, ${(barY + 0.045).toFixed(3)} }, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 460, 40 } },
+        },
+        mergeFinal = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "mergeBar", Source = "Output", },
+            Foreground = Input { SourceOp = "stepLabel", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 560, 115 } },
+        },`
+      : "";
+
+    const finalOut = showLabel ? "mergeFinal" : "mergeBar";
+    const labelInput = showLabel
+      ? `
+        InputText = InstanceInput {
+          SourceOp = "stepLabel",
+          Source = "StyledText",
+          Name = "Title Text",
+        },`
+      : "";
+
+    return `{
+  Tools = ordered() {
+    ${opName} = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "${spec.id}",
+          Category = "${spec.category}",
+          CapCutReference = "${spec.capcutReference}",
+        },
+      },
+      Inputs = ordered() {${labelInput}
+        InputAccentR = InstanceInput {
+          SourceOp = "fillBg",
+          Source = "TopLeftRed",
+          Name = "Accent Color",
+          ControlGroup = 1,
+          Default = ${accent.r},
+        },
+        InputAccentG = InstanceInput {
+          SourceOp = "fillBg",
+          Source = "TopLeftGreen",
+          ControlGroup = 1,
+          Default = ${accent.g},
+        },
+        InputAccentB = InstanceInput {
+          SourceOp = "fillBg",
+          Source = "TopLeftBlue",
+          ControlGroup = 1,
+          Default = ${accent.b},
+        },
+        InputBarHeight = InstanceInput {
+          SourceOp = "fillMask",
+          Source = "Height",
+          Name = "Bar Height",
+          Default = ${barHeight},
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "${finalOut}",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {${trackNodes}
+        fillMask = RectangleMask {
+          Inputs = {
+            Width = Input { SourceOp = "AnimFillWidth", Source = "Value", },
+            Height = Input { Value = ${barHeight}, },
+            Center = Input {
+              Value = { 0.5, ${barY} },
+              Expression = "Point(${(0.5 - barWidth / 2).toFixed(3)} + (AnimFillWidth.Value * 0.5), ${barY})",
+            },
+            CornerRadius = Input { Value = ${spec.cornerRadius ?? 0}, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 160 } },
+        },
+        AnimFillWidth = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Linear" }, },
+            Offset = Input { Value = 0.0, },
+            Scale = Input { Value = ${barWidth}, },
+          },
+        },
+        fillBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = ${accent.r}, },
+            TopLeftGreen = Input { Value = ${accent.g}, },
+            TopLeftBlue = Input { Value = ${accent.b}, },
+            EffectMask = Input { SourceOp = "fillMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 220, 160 } },
+        },
+        mergeBar = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "trackBg", Source = "Output", },
+            Foreground = Input { SourceOp = "fillBg", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 380, 115 } },
+        },${labelNodes}
+      },
+    },
+  },
+  ActiveTool = "${opName}",
+}
+`;
+  }
+
+  if (archetype === "lower_third" || archetype === "callout" || archetype === "badge") {
+    const bgW = spec.bgWidth ?? 0.34;
+    const bgH = spec.bgHeight ?? 0.11;
+    const cornerRadius = spec.cornerRadius ?? 0.12;
+    const useAccentBar = Boolean(spec.accentBar);
+    const barW = spec.accentBarWidth ?? 0.008;
+    const barH = spec.accentBarHeight ?? bgH;
+    const barX = spec.accentBarX ?? Number((posX - bgW / 2 - 0.014).toFixed(3));
+    const barY = spec.accentBarY ?? posY;
+    const textAlignX = spec.textAlignX ?? posX;
+    const titleY = hasSubtitle ? Number((posY + 0.018).toFixed(3)) : posY;
+    const subY = Number((posY - 0.022).toFixed(3));
+    const slideX = spec.slideX ?? (archetype === "lower_third" ? -0.06 : 0);
+    const slideY = spec.slideY ?? (archetype === "callout" ? -0.04 : 0);
+
+    const cardBgBlock = `
+        cardMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = ${bgW}, },
+            Height = Input { Value = ${bgH}, },
+            Center = Input { Value = { ${posX}, ${posY} }, },
+            CornerRadius = Input { Value = ${cornerRadius}, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 40 } },
+        },
+        cardBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = ${spec.cardBg?.r ?? 0.094}, },
+            TopLeftGreen = Input { Value = ${spec.cardBg?.g ?? 0.106}, },
+            TopLeftBlue = Input { Value = ${spec.cardBg?.b ?? 0.133}, },
+            TopLeftAlpha = Input { Value = ${spec.cardBg?.a ?? 0.9}, },
+            EffectMask = Input { SourceOp = "cardMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 40 } },
+        },`;
+
+    const accentNodes = useAccentBar
+      ? `
+        accentMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = ${barW}, },
+            Height = Input { Value = ${barH}, },
+            Center = Input { Value = { ${barX}, ${barY} }, },
+            CornerRadius = Input { Value = ${spec.accentCorner ?? 0.2}, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 140 } },
+        },
+        accentBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = ${accent.r}, },
+            TopLeftGreen = Input { Value = ${accent.g}, },
+            TopLeftBlue = Input { Value = ${accent.b}, },
+            EffectMask = Input { SourceOp = "accentMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 140 } },
+        },
+        mergeAccent = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "cardBg", Source = "Output", },
+            Foreground = Input { SourceOp = "accentBg", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 90 } },
+        },`
+      : "";
+
+    const baseBgNode = useAccentBar ? "mergeAccent" : "cardBg";
+
+    const subtitleNodes = hasSubtitle
+      ? `
+        subText = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "${spec.subtitleText}", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Regular", },
+            Size = Input { Value = ${(fontSize * 0.62).toFixed(3)}, },
+            Center = Input { Value = { ${textAlignX}, ${subY} }, },
+            Red1 = Input { Value = 0.647, },
+            Green1 = Input { Value = 0.69, },
+            Blue1 = Input { Value = 0.769, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 220 } },
+        },
+        mergeSub = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "mergeTitle", Source = "Output", },
+            Foreground = Input { SourceOp = "subText", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 480, 160 } },
+        },`
+      : "";
+
+    const preXfNode = hasSubtitle ? "mergeSub" : "mergeTitle";
+    const subtitleInput = hasSubtitle
+      ? `
+        InputSubtitle = InstanceInput {
+          SourceOp = "subText",
+          Source = "StyledText",
+          Name = "Subtitle Text",
+        },`
+      : "";
+    const accentInputs = useAccentBar
+      ? `
+        InputAccentR = InstanceInput {
+          SourceOp = "accentBg",
+          Source = "TopLeftRed",
+          Name = "Accent Color",
+          ControlGroup = 1,
+          Default = ${accent.r},
+        },
+        InputAccentG = InstanceInput {
+          SourceOp = "accentBg",
+          Source = "TopLeftGreen",
+          ControlGroup = 1,
+          Default = ${accent.g},
+        },
+        InputAccentB = InstanceInput {
+          SourceOp = "accentBg",
+          Source = "TopLeftBlue",
+          ControlGroup = 1,
+          Default = ${accent.b},
+        },`
+      : "";
+
+    const centerExpr =
+      slideX !== 0 || slideY !== 0
+        ? `Expression = "Point(0.5 + (${slideX}) * (1 - AnimEnter.Value), 0.5 + (${slideY}) * (1 - AnimEnter.Value))",`
+        : "";
+
+    return `{
+  Tools = ordered() {
+    ${opName} = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "${spec.id}",
+          Category = "${spec.category}",
+          CapCutReference = "${spec.capcutReference}",
+        },
+      },
+      Inputs = ordered() {
+        InputText = InstanceInput {
+          SourceOp = "titleText",
+          Source = "StyledText",
+          Name = "Title Text",
+        },${subtitleInput}
+        InputSize = InstanceInput {
+          SourceOp = "titleText",
+          Source = "Size",
+          Name = "Font Size",
+          Default = ${fontSize},
+        },${accentInputs}
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "xfTitle",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {${cardBgBlock}${accentNodes}
+        titleText = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "${spec.sampleText}", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Bold", },
+            Size = Input { Value = ${fontSize}, },
+            Center = Input { Value = { ${textAlignX}, ${titleY} }, },
+            Red1 = Input { Value = ${spec.textColor?.r ?? 0.945}, },
+            Green1 = Input { Value = ${spec.textColor?.g ?? 0.957}, },
+            Blue1 = Input { Value = ${spec.textColor?.b ?? 0.976}, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 150 } },
+        },
+        mergeTitle = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "${baseBgNode}", Source = "Output", },
+            Foreground = Input { SourceOp = "titleText", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 420, 115 } },
+        },${subtitleNodes}
+        xfTitle = Transform {
+          Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              ${centerExpr}
+            },
+            Size = Input {
+              SourceOp = "AnimPop",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "${preXfNode}",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 580, 115 } },
+        },
+        AnimEnter = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            TimeScale = Input { Value = 3.2, },
+          },
+        },
+        AnimPop = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Back" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 0.88, },
+            Scale = Input { Value = 0.12, },
+            TimeScale = Input { Value = 3.6, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "${opName}",
+}
+`;
+  }
+
+  // Default archetype: kinetic title (single or split dual-line)
+  const subTitleBlock = hasSubtitle
+    ? `
+        subText = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "${spec.subtitleText}", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "SemiBold", },
+            Size = Input { Value = ${(fontSize * 0.52).toFixed(3)}, },
+            Center = Input { Value = { ${posX}, ${(posY - 0.085).toFixed(3)} }, },
+            Red1 = Input { Value = ${accent.r}, },
+            Green1 = Input { Value = ${accent.g}, },
+            Blue1 = Input { Value = ${accent.b}, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 120, 210 } },
+        },
+        mergeTitle = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "titleText", Source = "Output", },
+            Foreground = Input { SourceOp = "subText", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 230, 150 } },
+        },`
+    : "";
+
+  const inputForXf = hasSubtitle ? "mergeTitle" : "titleText";
+  const subInput = hasSubtitle
+    ? `
+        InputSubtitle = InstanceInput {
+          SourceOp = "subText",
+          Source = "StyledText",
+          Name = "Subtitle Text",
+        },`
+    : "";
+
   return `{
   Tools = ordered() {
     ${opName} = GroupOperator {
@@ -823,12 +1259,12 @@ function buildMotionTitleSetting(spec) {
           SourceOp = "titleText",
           Source = "StyledText",
           Name = "Title Text",
-        },
+        },${subInput}
         InputSize = InstanceInput {
           SourceOp = "titleText",
           Source = "Size",
           Name = "Font Size",
-          Default = ${spec.fontSize ?? 0.085},
+          Default = ${fontSize},
         },
       },
       Outputs = {
@@ -841,16 +1277,15 @@ function buildMotionTitleSetting(spec) {
       Tools = ordered() {
         titleText = TextPlus {
           Inputs = {
-            Width = Input { Value = 1920, },
-            Height = Input { Value = 1080, },
+            UseFrameFormatSettings = Input { Value = 1, },
             StyledText = Input { Value = "${spec.sampleText}", },
             Font = Input { Value = "Open Sans", },
             Style = Input { Value = "Bold", },
-            Size = Input { Value = ${spec.fontSize ?? 0.085}, },
-            Center = Input { Value = { ${spec.posX ?? 0.5}, ${spec.posY ?? 0.5} }, },
+            Size = Input { Value = ${fontSize}, },
+            Center = Input { Value = { ${posX}, ${posY} }, },
           },
           ViewInfo = OperatorInfo { Pos = { 120, 115 } },
-        },
+        },${subTitleBlock}
         xfTitle = Transform {
           Inputs = {
             Size = Input {
@@ -858,11 +1293,11 @@ function buildMotionTitleSetting(spec) {
               Source = "Value",
             },
             Input = Input {
-              SourceOp = "titleText",
+              SourceOp = "${inputForXf}",
               Source = "Output",
             },
           },
-          ViewInfo = OperatorInfo { Pos = { 300, 115 } },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
         },
         AnimPop = AnimCurves {
           CtrlWZoom = false,
@@ -943,10 +1378,31 @@ const EFFECT_SPECS = [
 ];
 
 const MOTION_SPECS = [
-  { id: "mg-pop-title", name: "Pop Impact Title", category: "Titles", capcutReference: "CapCut Pop-Up Text", defaultDurationSec: 2.0, previewAnim: "pop-title", sampleText: "HEADLINE", fontSize: 0.095, posX: 0.5, posY: 0.5 },
-  { id: "mg-lower-third", name: "Lower Third Clean", category: "Lower Third", capcutReference: "CapCut Minimal Lower Third", defaultDurationSec: 3.0, previewAnim: "whip-right", sampleText: "SPEAKER NAME", fontSize: 0.055, posX: 0.28, posY: 0.16 },
-  { id: "mg-callout-note", name: "Kinetic Callout", category: "Callout", capcutReference: "CapCut Dynamic Callout", defaultDurationSec: 2.5, previewAnim: "pop-title", sampleText: "KEY POINT", fontSize: 0.065, posX: 0.5, posY: 0.78 },
-  { id: "mg-reel-hook", name: "Reels Center Hook", category: "Titles", capcutReference: "CapCut Reels Hook Title", defaultDurationSec: 1.8, previewAnim: "fast-zoom-in", sampleText: "WATCH THIS", fontSize: 0.105, posX: 0.5, posY: 0.54 },
+  // Titles (3)
+  { id: "mg-pop-title", name: "Pop Impact Title", category: "Titles", archetype: "title", previewArchetype: "title-pop", capcutReference: "CapCut Pop-Up Text", defaultDurationSec: 2.0, previewAnim: "pop-title", sampleText: "HEADLINE", fontSize: 0.095, posX: 0.5, posY: 0.5 },
+  { id: "mg-reel-hook", name: "Reels Center Hook", category: "Titles", archetype: "title", previewArchetype: "title-hook", capcutReference: "CapCut Reels Hook Title", defaultDurationSec: 1.8, previewAnim: "fast-zoom-in", sampleText: "WATCH THIS", fontSize: 0.105, posX: 0.5, posY: 0.54 },
+  { id: "mg-split-headline", name: "Split Kinetic Headline", category: "Titles", archetype: "title", previewArchetype: "title-split", capcutReference: "CapCut Split Title", defaultDurationSec: 2.4, previewAnim: "pop-title", sampleText: "CHAPTER ONE", subtitleText: "THE WORKFLOW", fontSize: 0.088, posX: 0.5, posY: 0.54 },
+
+  // Lower Third (4)
+  { id: "mg-lower-third", name: "Lower Third Clean", category: "Lower Third", archetype: "lower_third", previewArchetype: "lower-third-clean", capcutReference: "CapCut Minimal Lower Third", defaultDurationSec: 3.0, previewAnim: "whip-right", sampleText: "SPEAKER NAME", subtitleText: "CREATIVE DIRECTOR", fontSize: 0.052, posX: 0.28, posY: 0.16, bgWidth: 0.36, bgHeight: 0.11, cardBg: { r: 0.094, g: 0.106, b: 0.133, a: 0.72 } },
+  { id: "mg-lower-third-bar", name: "Lower Third Accent Bar", category: "Lower Third", archetype: "lower_third", previewArchetype: "lower-third-bar", capcutReference: "CapCut Accent Bar Lower Third", defaultDurationSec: 3.2, previewAnim: "whip-right", sampleText: "RINA PRATAMA", subtitleText: "LEAD EDITOR", fontSize: 0.052, posX: 0.30, posY: 0.16, bgWidth: 0.36, bgHeight: 0.11, accentBar: true, accentBarWidth: 0.01, accentBarHeight: 0.11 },
+  { id: "mg-lower-third-pill", name: "Lower Third Pill Tag", category: "Lower Third", archetype: "lower_third", previewArchetype: "lower-third-pill", capcutReference: "CapCut Pill Lower Third", defaultDurationSec: 3.0, previewAnim: "pop-title", sampleText: "DIMAS ARYA", subtitleText: "COLORIST", fontSize: 0.048, posX: 0.28, posY: 0.16, bgWidth: 0.34, bgHeight: 0.105, cornerRadius: 0.45 },
+  { id: "mg-lower-third-line", name: "Lower Third Broadcast Line", category: "Lower Third", archetype: "lower_third", previewArchetype: "lower-third-line", capcutReference: "CapCut Broadcast Lower Third", defaultDurationSec: 3.5, previewAnim: "whip-right", sampleText: "JAKARTA STUDIO", subtitleText: "LIVE SESSION", fontSize: 0.048, posX: 0.30, posY: 0.16, bgWidth: 0.38, bgHeight: 0.10, accentBar: true, accentBarWidth: 0.38, accentBarHeight: 0.006, accentBarX: 0.30, accentBarY: 0.212, accent: { r: 0.078, g: 0.722, b: 0.651 } },
+
+  // Social Callout (3)
+  { id: "mg-callout-note", name: "Kinetic Callout", category: "Social Callout", archetype: "callout", previewArchetype: "callout-note", capcutReference: "CapCut Dynamic Callout", defaultDurationSec: 2.5, previewAnim: "pop-title", sampleText: "KEY POINT", fontSize: 0.06, posX: 0.5, posY: 0.78, bgWidth: 0.34, bgHeight: 0.095, accentBar: true, accentBarWidth: 0.012, accentBarHeight: 0.095 },
+  { id: "mg-social-handle", name: "Social Handle Card", category: "Social Callout", archetype: "callout", previewArchetype: "callout-social", capcutReference: "CapCut Social Follow Tag", defaultDurationSec: 3.0, previewAnim: "pop-title", sampleText: "@FLOWFXSTUDIO", subtitleText: "FOLLOW FOR MORE", fontSize: 0.048, posX: 0.26, posY: 0.18, bgWidth: 0.34, bgHeight: 0.11, cornerRadius: 0.35, accentBar: true, accentBarWidth: 0.014, accentBarHeight: 0.06 },
+  { id: "mg-subscribe-cta", name: "Subscribe CTA Banner", category: "Social Callout", archetype: "callout", previewArchetype: "callout-cta", capcutReference: "CapCut Subscribe Bar", defaultDurationSec: 3.2, previewAnim: "whip-up", sampleText: "SUBSCRIBE", subtitleText: "TURN ON NOTIFICATIONS", fontSize: 0.052, posX: 0.5, posY: 0.16, bgWidth: 0.42, bgHeight: 0.11, cornerRadius: 0.25, accentBar: true, accentBarWidth: 0.016, accentBarHeight: 0.08, accent: { r: 0.961, g: 0.62, b: 0.043 } },
+
+  // Badges (3)
+  { id: "mg-live-badge", name: "Live Status Badge", category: "Badges", archetype: "badge", previewArchetype: "badge-live", capcutReference: "CapCut Live Pill Tag", defaultDurationSec: 3.0, previewAnim: "pop-title", sampleText: "REC LIVE", fontSize: 0.042, posX: 0.15, posY: 0.88, bgWidth: 0.18, bgHeight: 0.072, cornerRadius: 0.4, accentBar: true, accentBarWidth: 0.014, accentBarHeight: 0.024, accentBarX: 0.08, accentBarY: 0.88, accent: { r: 0.973, g: 0.443, b: 0.443 } },
+  { id: "mg-chapter-badge", name: "Chapter Number Badge", category: "Badges", archetype: "badge", previewArchetype: "badge-chapter", capcutReference: "CapCut Chapter Marker", defaultDurationSec: 2.5, previewAnim: "whip-right", sampleText: "01 / INTRO", fontSize: 0.044, posX: 0.18, posY: 0.86, bgWidth: 0.24, bgHeight: 0.075, cornerRadius: 0.12, accentBar: true, accentBarWidth: 0.01, accentBarHeight: 0.075 },
+  { id: "mg-corner-stamp", name: "Corner Stamp Tag", category: "Badges", archetype: "badge", previewArchetype: "badge-stamp", capcutReference: "CapCut Editorial Corner Tag", defaultDurationSec: 3.0, previewAnim: "pop-title", sampleText: "RAW CUT", fontSize: 0.04, posX: 0.84, posY: 0.88, bgWidth: 0.2, bgHeight: 0.07, cornerRadius: 0.08, accentBar: true, accentBarWidth: 0.2, accentBarHeight: 0.006, accentBarX: 0.84, accentBarY: 0.845, accent: { r: 0.078, g: 0.722, b: 0.651 } },
+
+  // Progress Bars (3)
+  { id: "mg-progress-top", name: "Top Edge Progress Bar", category: "Progress Bars", archetype: "progress_bar", previewArchetype: "progress-top", capcutReference: "CapCut Top Timeline Bar", defaultDurationSec: 5.0, previewAnim: "progress-fill", sampleText: "TOP BAR", posY: 0.992, barHeight: 0.012, barWidth: 1.0, showTrack: true },
+  { id: "mg-progress-bottom", name: "Bottom Accent Progress", category: "Progress Bars", archetype: "progress_bar", previewArchetype: "progress-bottom", capcutReference: "CapCut Lower Progress Line", defaultDurationSec: 5.0, previewAnim: "progress-fill", sampleText: "LOWER BAR", posY: 0.018, barHeight: 0.014, barWidth: 0.92, cornerRadius: 0.4, showTrack: true, accent: { r: 0.078, g: 0.722, b: 0.651 } },
+  { id: "mg-progress-step", name: "Chapter Step Progress", category: "Progress Bars", archetype: "progress_bar", previewArchetype: "progress-step", capcutReference: "CapCut Chapter Meter", defaultDurationSec: 5.0, previewAnim: "progress-fill", sampleText: "STEP 02 / 04", posY: 0.08, barHeight: 0.02, barWidth: 0.78, cornerRadius: 0.45, showTrack: true, showLabel: true },
 ];
 
 const manifestItems = [];
@@ -994,7 +1450,7 @@ for (const spec of EFFECT_SPECS) {
 for (const spec of MOTION_SPECS) {
   const fileName = `${toSafeId(spec.name)}.setting`;
   const absPath = path.join(MOTION_DIR, fileName);
-  fs.writeFileSync(absPath, buildMotionTitleSetting(spec), "utf8");
+  fs.writeFileSync(absPath, buildMotionSetting(spec), "utf8");
   manifestItems.push({
     id: spec.id,
     name: spec.name,
@@ -1006,8 +1462,11 @@ for (const spec of MOTION_SPECS) {
     defaultDurationSec: spec.defaultDurationSec,
     defaultSfx: "",
     previewAnim: spec.previewAnim,
+    previewArchetype: spec.previewArchetype,
+    sampleText: spec.sampleText,
+    subtitleText: spec.subtitleText || "",
     capcutReference: spec.capcutReference,
-    phase: 1,
+    phase: 2,
   });
 }
 

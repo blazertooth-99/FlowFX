@@ -1,0 +1,99 @@
+{
+  Tools = ordered() {
+    FlowFX_SplitKineticHeadline = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "mg-split-headline",
+          Category = "Titles",
+          CapCutReference = "CapCut Split Title",
+        },
+      },
+      Inputs = ordered() {
+        InputText = InstanceInput {
+          SourceOp = "titleText",
+          Source = "StyledText",
+          Name = "Title Text",
+        },
+        InputSubtitle = InstanceInput {
+          SourceOp = "subText",
+          Source = "StyledText",
+          Name = "Subtitle Text",
+        },
+        InputSize = InstanceInput {
+          SourceOp = "titleText",
+          Source = "Size",
+          Name = "Font Size",
+          Default = 0.088,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "xfTitle",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        titleText = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "CHAPTER ONE", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Bold", },
+            Size = Input { Value = 0.088, },
+            Center = Input { Value = { 0.5, 0.54 }, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 120, 115 } },
+        },
+        subText = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "THE WORKFLOW", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "SemiBold", },
+            Size = Input { Value = 0.046, },
+            Center = Input { Value = { 0.5, 0.455 }, },
+            Red1 = Input { Value = 0.961, },
+            Green1 = Input { Value = 0.62, },
+            Blue1 = Input { Value = 0.043, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 120, 210 } },
+        },
+        mergeTitle = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "titleText", Source = "Output", },
+            Foreground = Input { SourceOp = "subText", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 230, 150 } },
+        },
+        xfTitle = Transform {
+          Inputs = {
+            Size = Input {
+              SourceOp = "AnimPop",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "mergeTitle",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
+        },
+        AnimPop = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Back" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 0.82, },
+            Scale = Input { Value = 0.18, },
+            TimeScale = Input { Value = 3.5, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_SplitKineticHeadline",
+}

@@ -1,0 +1,109 @@
+{
+  Tools = ordered() {
+    FlowFX_BottomAccentProgress = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "mg-progress-bottom",
+          Category = "Progress Bars",
+          CapCutReference = "CapCut Lower Progress Line",
+        },
+      },
+      Inputs = ordered() {
+        InputAccentR = InstanceInput {
+          SourceOp = "fillBg",
+          Source = "TopLeftRed",
+          Name = "Accent Color",
+          ControlGroup = 1,
+          Default = 0.078,
+        },
+        InputAccentG = InstanceInput {
+          SourceOp = "fillBg",
+          Source = "TopLeftGreen",
+          ControlGroup = 1,
+          Default = 0.722,
+        },
+        InputAccentB = InstanceInput {
+          SourceOp = "fillBg",
+          Source = "TopLeftBlue",
+          ControlGroup = 1,
+          Default = 0.651,
+        },
+        InputBarHeight = InstanceInput {
+          SourceOp = "fillMask",
+          Source = "Height",
+          Name = "Bar Height",
+          Default = 0.014,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "mergeBar",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        trackMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = 0.92, },
+            Height = Input { Value = 0.014, },
+            Center = Input { Value = { 0.5, 0.018 }, },
+            CornerRadius = Input { Value = 0.4, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 40 } },
+        },
+        trackBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.125, },
+            TopLeftGreen = Input { Value = 0.141, },
+            TopLeftBlue = Input { Value = 0.176, },
+            TopLeftAlpha = Input { Value = 0.85, },
+            EffectMask = Input { SourceOp = "trackMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 40 } },
+        },
+        fillMask = RectangleMask {
+          Inputs = {
+            Width = Input { SourceOp = "AnimFillWidth", Source = "Value", },
+            Height = Input { Value = 0.014, },
+            Center = Input {
+              Value = { 0.5, 0.018 },
+              Expression = "Point(0.040 + (AnimFillWidth.Value * 0.5), 0.018)",
+            },
+            CornerRadius = Input { Value = 0.4, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 160 } },
+        },
+        AnimFillWidth = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Linear" }, },
+            Offset = Input { Value = 0.0, },
+            Scale = Input { Value = 0.92, },
+          },
+        },
+        fillBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.078, },
+            TopLeftGreen = Input { Value = 0.722, },
+            TopLeftBlue = Input { Value = 0.651, },
+            EffectMask = Input { SourceOp = "fillMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 220, 160 } },
+        },
+        mergeBar = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "trackBg", Source = "Output", },
+            Foreground = Input { SourceOp = "fillBg", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 380, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_BottomAccentProgress",
+}

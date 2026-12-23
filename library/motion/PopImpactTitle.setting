@@ -32,8 +32,7 @@
       Tools = ordered() {
         titleText = TextPlus {
           Inputs = {
-            Width = Input { Value = 1920, },
-            Height = Input { Value = 1080, },
+            UseFrameFormatSettings = Input { Value = 1, },
             StyledText = Input { Value = "HEADLINE", },
             Font = Input { Value = "Open Sans", },
             Style = Input { Value = "Bold", },
@@ -53,7 +52,7 @@
               Source = "Output",
             },
           },
-          ViewInfo = OperatorInfo { Pos = { 300, 115 } },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
         },
         AnimPop = AnimCurves {
           CtrlWZoom = false,

@@ -15,11 +15,16 @@
           Source = "StyledText",
           Name = "Title Text",
         },
+        InputSubtitle = InstanceInput {
+          SourceOp = "subText",
+          Source = "StyledText",
+          Name = "Subtitle Text",
+        },
         InputSize = InstanceInput {
           SourceOp = "titleText",
           Source = "Size",
           Name = "Font Size",
-          Default = 0.055,
+          Default = 0.052,
         },
       },
       Outputs = {
@@ -30,30 +35,94 @@
       },
       ViewInfo = GroupInfo { Pos = { 220, 115 } },
       Tools = ordered() {
+        cardMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = 0.36, },
+            Height = Input { Value = 0.11, },
+            Center = Input { Value = { 0.28, 0.16 }, },
+            CornerRadius = Input { Value = 0.12, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 40 } },
+        },
+        cardBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.094, },
+            TopLeftGreen = Input { Value = 0.106, },
+            TopLeftBlue = Input { Value = 0.133, },
+            TopLeftAlpha = Input { Value = 0.72, },
+            EffectMask = Input { SourceOp = "cardMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 40 } },
+        },
         titleText = TextPlus {
           Inputs = {
-            Width = Input { Value = 1920, },
-            Height = Input { Value = 1080, },
+            UseFrameFormatSettings = Input { Value = 1, },
             StyledText = Input { Value = "SPEAKER NAME", },
             Font = Input { Value = "Open Sans", },
             Style = Input { Value = "Bold", },
-            Size = Input { Value = 0.055, },
-            Center = Input { Value = { 0.28, 0.16 }, },
+            Size = Input { Value = 0.052, },
+            Center = Input { Value = { 0.28, 0.178 }, },
+            Red1 = Input { Value = 0.945, },
+            Green1 = Input { Value = 0.957, },
+            Blue1 = Input { Value = 0.976, },
           },
-          ViewInfo = OperatorInfo { Pos = { 120, 115 } },
+          ViewInfo = OperatorInfo { Pos = { 300, 150 } },
+        },
+        mergeTitle = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "cardBg", Source = "Output", },
+            Foreground = Input { SourceOp = "titleText", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 420, 115 } },
+        },
+        subText = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "CREATIVE DIRECTOR", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Regular", },
+            Size = Input { Value = 0.032, },
+            Center = Input { Value = { 0.28, 0.138 }, },
+            Red1 = Input { Value = 0.647, },
+            Green1 = Input { Value = 0.69, },
+            Blue1 = Input { Value = 0.769, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 220 } },
+        },
+        mergeSub = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "mergeTitle", Source = "Output", },
+            Foreground = Input { SourceOp = "subText", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 480, 160 } },
         },
         xfTitle = Transform {
           Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              Expression = "Point(0.5 + (-0.06) * (1 - AnimEnter.Value), 0.5 + (0) * (1 - AnimEnter.Value))",
+            },
             Size = Input {
               SourceOp = "AnimPop",
               Source = "Value",
             },
             Input = Input {
-              SourceOp = "titleText",
+              SourceOp = "mergeSub",
               Source = "Output",
             },
           },
-          ViewInfo = OperatorInfo { Pos = { 300, 115 } },
+          ViewInfo = OperatorInfo { Pos = { 580, 115 } },
+        },
+        AnimEnter = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            TimeScale = Input { Value = 3.2, },
+          },
         },
         AnimPop = AnimCurves {
           CtrlWZoom = false,
@@ -62,9 +131,9 @@
             Curve = Input { Value = FuID { "Easing" }, },
             EaseIn = Input { Value = FuID { "Back" }, },
             EaseOut = Input { Value = FuID { "Cubic" }, },
-            Offset = Input { Value = 0.82, },
-            Scale = Input { Value = 0.18, },
-            TimeScale = Input { Value = 3.5, },
+            Offset = Input { Value = 0.88, },
+            Scale = Input { Value = 0.12, },
+            TimeScale = Input { Value = 3.6, },
           },
         },
       },

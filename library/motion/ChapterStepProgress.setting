@@ -1,0 +1,132 @@
+{
+  Tools = ordered() {
+    FlowFX_ChapterStepProgress = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "mg-progress-step",
+          Category = "Progress Bars",
+          CapCutReference = "CapCut Chapter Meter",
+        },
+      },
+      Inputs = ordered() {
+        InputText = InstanceInput {
+          SourceOp = "stepLabel",
+          Source = "StyledText",
+          Name = "Title Text",
+        },
+        InputAccentR = InstanceInput {
+          SourceOp = "fillBg",
+          Source = "TopLeftRed",
+          Name = "Accent Color",
+          ControlGroup = 1,
+          Default = 0.961,
+        },
+        InputAccentG = InstanceInput {
+          SourceOp = "fillBg",
+          Source = "TopLeftGreen",
+          ControlGroup = 1,
+          Default = 0.62,
+        },
+        InputAccentB = InstanceInput {
+          SourceOp = "fillBg",
+          Source = "TopLeftBlue",
+          ControlGroup = 1,
+          Default = 0.043,
+        },
+        InputBarHeight = InstanceInput {
+          SourceOp = "fillMask",
+          Source = "Height",
+          Name = "Bar Height",
+          Default = 0.02,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "mergeFinal",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        trackMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = 0.78, },
+            Height = Input { Value = 0.02, },
+            Center = Input { Value = { 0.5, 0.08 }, },
+            CornerRadius = Input { Value = 0.45, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 40 } },
+        },
+        trackBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.125, },
+            TopLeftGreen = Input { Value = 0.141, },
+            TopLeftBlue = Input { Value = 0.176, },
+            TopLeftAlpha = Input { Value = 0.85, },
+            EffectMask = Input { SourceOp = "trackMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 40 } },
+        },
+        fillMask = RectangleMask {
+          Inputs = {
+            Width = Input { SourceOp = "AnimFillWidth", Source = "Value", },
+            Height = Input { Value = 0.02, },
+            Center = Input {
+              Value = { 0.5, 0.08 },
+              Expression = "Point(0.110 + (AnimFillWidth.Value * 0.5), 0.08)",
+            },
+            CornerRadius = Input { Value = 0.45, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 160 } },
+        },
+        AnimFillWidth = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Linear" }, },
+            Offset = Input { Value = 0.0, },
+            Scale = Input { Value = 0.78, },
+          },
+        },
+        fillBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.961, },
+            TopLeftGreen = Input { Value = 0.62, },
+            TopLeftBlue = Input { Value = 0.043, },
+            EffectMask = Input { SourceOp = "fillMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 220, 160 } },
+        },
+        mergeBar = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "trackBg", Source = "Output", },
+            Foreground = Input { SourceOp = "fillBg", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 380, 115 } },
+        },
+        stepLabel = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "STEP 02 / 04", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Bold", },
+            Size = Input { Value = 0.036, },
+            Center = Input { Value = { 0.18, 0.125 }, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 460, 40 } },
+        },
+        mergeFinal = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "mergeBar", Source = "Output", },
+            Foreground = Input { SourceOp = "stepLabel", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 560, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_ChapterStepProgress",
+}

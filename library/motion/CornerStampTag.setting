@@ -1,0 +1,162 @@
+{
+  Tools = ordered() {
+    FlowFX_CornerStampTag = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "mg-corner-stamp",
+          Category = "Badges",
+          CapCutReference = "CapCut Editorial Corner Tag",
+        },
+      },
+      Inputs = ordered() {
+        InputText = InstanceInput {
+          SourceOp = "titleText",
+          Source = "StyledText",
+          Name = "Title Text",
+        },
+        InputSize = InstanceInput {
+          SourceOp = "titleText",
+          Source = "Size",
+          Name = "Font Size",
+          Default = 0.04,
+        },
+        InputAccentR = InstanceInput {
+          SourceOp = "accentBg",
+          Source = "TopLeftRed",
+          Name = "Accent Color",
+          ControlGroup = 1,
+          Default = 0.078,
+        },
+        InputAccentG = InstanceInput {
+          SourceOp = "accentBg",
+          Source = "TopLeftGreen",
+          ControlGroup = 1,
+          Default = 0.722,
+        },
+        InputAccentB = InstanceInput {
+          SourceOp = "accentBg",
+          Source = "TopLeftBlue",
+          ControlGroup = 1,
+          Default = 0.651,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "xfTitle",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        cardMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = 0.2, },
+            Height = Input { Value = 0.07, },
+            Center = Input { Value = { 0.84, 0.88 }, },
+            CornerRadius = Input { Value = 0.08, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 40 } },
+        },
+        cardBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.094, },
+            TopLeftGreen = Input { Value = 0.106, },
+            TopLeftBlue = Input { Value = 0.133, },
+            TopLeftAlpha = Input { Value = 0.9, },
+            EffectMask = Input { SourceOp = "cardMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 40 } },
+        },
+        accentMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = 0.2, },
+            Height = Input { Value = 0.006, },
+            Center = Input { Value = { 0.84, 0.845 }, },
+            CornerRadius = Input { Value = 0.2, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 140 } },
+        },
+        accentBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.078, },
+            TopLeftGreen = Input { Value = 0.722, },
+            TopLeftBlue = Input { Value = 0.651, },
+            EffectMask = Input { SourceOp = "accentMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 140 } },
+        },
+        mergeAccent = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "cardBg", Source = "Output", },
+            Foreground = Input { SourceOp = "accentBg", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 90 } },
+        },
+        titleText = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "RAW CUT", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Bold", },
+            Size = Input { Value = 0.04, },
+            Center = Input { Value = { 0.84, 0.88 }, },
+            Red1 = Input { Value = 0.945, },
+            Green1 = Input { Value = 0.957, },
+            Blue1 = Input { Value = 0.976, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 150 } },
+        },
+        mergeTitle = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "mergeAccent", Source = "Output", },
+            Foreground = Input { SourceOp = "titleText", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 420, 115 } },
+        },
+        xfTitle = Transform {
+          Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              
+            },
+            Size = Input {
+              SourceOp = "AnimPop",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "mergeTitle",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 580, 115 } },
+        },
+        AnimEnter = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            TimeScale = Input { Value = 3.2, },
+          },
+        },
+        AnimPop = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Back" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 0.88, },
+            Scale = Input { Value = 0.12, },
+            TimeScale = Input { Value = 3.6, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_CornerStampTag",
+}

@@ -1,0 +1,188 @@
+{
+  Tools = ordered() {
+    FlowFX_SocialHandleCard = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "mg-social-handle",
+          Category = "Social Callout",
+          CapCutReference = "CapCut Social Follow Tag",
+        },
+      },
+      Inputs = ordered() {
+        InputText = InstanceInput {
+          SourceOp = "titleText",
+          Source = "StyledText",
+          Name = "Title Text",
+        },
+        InputSubtitle = InstanceInput {
+          SourceOp = "subText",
+          Source = "StyledText",
+          Name = "Subtitle Text",
+        },
+        InputSize = InstanceInput {
+          SourceOp = "titleText",
+          Source = "Size",
+          Name = "Font Size",
+          Default = 0.048,
+        },
+        InputAccentR = InstanceInput {
+          SourceOp = "accentBg",
+          Source = "TopLeftRed",
+          Name = "Accent Color",
+          ControlGroup = 1,
+          Default = 0.961,
+        },
+        InputAccentG = InstanceInput {
+          SourceOp = "accentBg",
+          Source = "TopLeftGreen",
+          ControlGroup = 1,
+          Default = 0.62,
+        },
+        InputAccentB = InstanceInput {
+          SourceOp = "accentBg",
+          Source = "TopLeftBlue",
+          ControlGroup = 1,
+          Default = 0.043,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "xfTitle",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        cardMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = 0.34, },
+            Height = Input { Value = 0.11, },
+            Center = Input { Value = { 0.26, 0.18 }, },
+            CornerRadius = Input { Value = 0.35, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 40 } },
+        },
+        cardBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.094, },
+            TopLeftGreen = Input { Value = 0.106, },
+            TopLeftBlue = Input { Value = 0.133, },
+            TopLeftAlpha = Input { Value = 0.9, },
+            EffectMask = Input { SourceOp = "cardMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 40 } },
+        },
+        accentMask = RectangleMask {
+          Inputs = {
+            Width = Input { Value = 0.014, },
+            Height = Input { Value = 0.06, },
+            Center = Input { Value = { 0.076, 0.18 }, },
+            CornerRadius = Input { Value = 0.2, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 60, 140 } },
+        },
+        accentBg = Background {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            TopLeftRed = Input { Value = 0.961, },
+            TopLeftGreen = Input { Value = 0.62, },
+            TopLeftBlue = Input { Value = 0.043, },
+            EffectMask = Input { SourceOp = "accentMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 140 } },
+        },
+        mergeAccent = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "cardBg", Source = "Output", },
+            Foreground = Input { SourceOp = "accentBg", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 90 } },
+        },
+        titleText = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "@FLOWFXSTUDIO", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Bold", },
+            Size = Input { Value = 0.048, },
+            Center = Input { Value = { 0.26, 0.198 }, },
+            Red1 = Input { Value = 0.945, },
+            Green1 = Input { Value = 0.957, },
+            Blue1 = Input { Value = 0.976, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 150 } },
+        },
+        mergeTitle = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "mergeAccent", Source = "Output", },
+            Foreground = Input { SourceOp = "titleText", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 420, 115 } },
+        },
+        subText = TextPlus {
+          Inputs = {
+            UseFrameFormatSettings = Input { Value = 1, },
+            StyledText = Input { Value = "FOLLOW FOR MORE", },
+            Font = Input { Value = "Open Sans", },
+            Style = Input { Value = "Regular", },
+            Size = Input { Value = 0.030, },
+            Center = Input { Value = { 0.26, 0.158 }, },
+            Red1 = Input { Value = 0.647, },
+            Green1 = Input { Value = 0.69, },
+            Blue1 = Input { Value = 0.769, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 300, 220 } },
+        },
+        mergeSub = Merge {
+          Inputs = {
+            Background = Input { SourceOp = "mergeTitle", Source = "Output", },
+            Foreground = Input { SourceOp = "subText", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 480, 160 } },
+        },
+        xfTitle = Transform {
+          Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              Expression = "Point(0.5 + (0) * (1 - AnimEnter.Value), 0.5 + (-0.04) * (1 - AnimEnter.Value))",
+            },
+            Size = Input {
+              SourceOp = "AnimPop",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "mergeSub",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 580, 115 } },
+        },
+        AnimEnter = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            TimeScale = Input { Value = 3.2, },
+          },
+        },
+        AnimPop = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Duration" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Back" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 0.88, },
+            Scale = Input { Value = 0.12, },
+            TimeScale = Input { Value = 3.6, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_SocialHandleCard",
+}
