@@ -1,0 +1,195 @@
+{
+  Tools = ordered() {
+    FlowFX_OldTVShutdown = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "tr-old-tv-off",
+          Category = "Glitch",
+          CapCutReference = "CapCut Old TV Off",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Background",
+        },
+        MainInput2 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Foreground",
+        },
+        InputIntensity = InstanceInput {
+          SourceOp = "xfMain",
+          Source = "Size",
+          Name = "Zoom Intensity",
+          Default = 1.0,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "tvTearNode",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        dissolveCore = Dissolve {
+          Transitions = {
+            [0] = "DFTDissolve",
+          },
+          Inputs = {
+            Mix = Input {
+              SourceOp = "AnimMix",
+              Source = "Value",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 110, 115 } },
+        },
+        AnimMix = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            EasingMethod = Input { Value = FuID { "InOut" }, },
+          },
+        },
+        xfMain = Transform {
+          Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              
+            },
+            Size = Input {
+              Value = 1.0,
+            },
+            UseSizeAndAspect = Input { Value = 0, },
+            XSize = Input { SourceOp = "AnimScaleX", Source = "Value", },
+            YSize = Input { SourceOp = "AnimScaleY", Source = "Value", },
+            Angle = Input {
+              Value = 0.0,
+            },
+            Edges = Input { Value = 3, },
+            Input = Input {
+              SourceOp = "dissolveCore",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 280, 115 } },
+        },
+        AnimSlide = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimZoom = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = 0.000, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimAngle = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = 0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimScaleX = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = 0.000, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimScaleY = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = -0.960, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        bcFlash = BrightnessContrast {
+          Inputs = {
+            Gain = Input {
+              SourceOp = "AnimFlash",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "xfMain",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 680, 115 } },
+        },
+        AnimFlash = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Quad" }, },
+            EaseOut = Input { Value = FuID { "Quad" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = 2.2, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        tvTearNode = TV {
+          Inputs = {
+            ScanLines = Input { Value = 0.45, },
+            Horizontal = Input { Value = 0.04, },
+            Noise = Input { Value = 0.25, },
+            Blend = Input {
+              SourceOp = "AnimTear",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "bcFlash",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 1160, 115 } },
+        },
+        AnimTear = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_OldTVShutdown",
+}

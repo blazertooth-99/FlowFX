@@ -1,0 +1,37 @@
+{
+  Tools = ordered() {
+    FlowFX_PixelMosaicRetro = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-pixel-mosaic",
+          Category = "Glitch",
+          CapCutReference = "CapCut Mosaic Blur",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputPixelFreq = InstanceInput { SourceOp = "fxMain", Source = "PixelFrequency", Name = "Pixel Size", Default = 42, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = MosaicBlur {
+          Inputs = {
+            PixelFrequency = Input { Value = 42, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_PixelMosaicRetro",
+}

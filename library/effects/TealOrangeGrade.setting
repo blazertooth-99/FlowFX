@@ -1,0 +1,43 @@
+{
+  Tools = ordered() {
+    FlowFX_TealOrangeGrade = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-teal-orange",
+          Category = "Film",
+          CapCutReference = "CapCut Cinematic Teal",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputContrast = InstanceInput { SourceOp = "fxMain", Source = "MasterRGBContrast", Name = "Contrast", Default = 1.12, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = ColorCorrector {
+          Inputs = {
+            ShadowsRedGain = Input { Value = 0.86, },
+            ShadowsGreenGain = Input { Value = 1.04, },
+            ShadowsBlueGain = Input { Value = 1.14, },
+            HighlightsRedGain = Input { Value = 1.14, },
+            HighlightsGreenGain = Input { Value = 1.03, },
+            HighlightsBlueGain = Input { Value = 0.86, },
+            MasterRGBContrast = Input { Value = 1.12, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_TealOrangeGrade",
+}

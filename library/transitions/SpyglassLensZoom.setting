@@ -1,0 +1,170 @@
+{
+  Tools = ordered() {
+    FlowFX_SpyglassLensZoom = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "tr-spyglass-lens",
+          Category = "Lens",
+          CapCutReference = "CapCut Lens Zoom",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Background",
+        },
+        MainInput2 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Foreground",
+        },
+        InputIntensity = InstanceInput {
+          SourceOp = "xfMain",
+          Source = "Size",
+          Name = "Zoom Intensity",
+          Default = 1.0,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "lensWarp",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        dissolveCore = Dissolve {
+          Transitions = {
+            [0] = "DFTDissolve",
+          },
+          Inputs = {
+            Mix = Input {
+              SourceOp = "AnimMix",
+              Source = "Value",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 110, 115 } },
+        },
+        AnimMix = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            EasingMethod = Input { Value = FuID { "InOut" }, },
+          },
+        },
+        xfMain = Transform {
+          Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              
+            },
+            Size = Input {
+              SourceOp = "AnimZoom", Source = "Value",
+            },
+            
+            Angle = Input {
+              Value = 0.0,
+            },
+            Edges = Input { Value = 3, },
+            Input = Input {
+              SourceOp = "dissolveCore",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 280, 115 } },
+        },
+        AnimSlide = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimZoom = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = 0.400, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimAngle = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Scale = Input { Value = 0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        dirBlur = DirectionalBlur {
+          Inputs = {
+            Type = Input { Value = 2, },
+            Length = Input {
+              SourceOp = "AnimBlur",
+              Source = "Value",
+            },
+            Angle = Input { Value = 0, },
+            Input = Input {
+              SourceOp = "xfMain",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 440, 115 } },
+        },
+        AnimBlur = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Scale = Input { Value = 0.04, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        lensWarp = LensDistort {
+          Inputs = {
+            Mode = Input { Value = 1, },
+            DistortionModel = Input { Value = 0, },
+            LensDistortionModel = Input { Value = 0, },
+            Distortion = Input {
+              SourceOp = "AnimLens",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "dirBlur",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 1040, 115 } },
+        },
+        AnimLens = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Scale = Input { Value = -0.55, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_SpyglassLensZoom",
+}

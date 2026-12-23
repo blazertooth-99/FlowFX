@@ -1,0 +1,56 @@
+{
+  Tools = ordered() {
+    FlowFX_CyberpunkNeonTint = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-cyberpunk-tint",
+          Category = "Stylized",
+          CapCutReference = "CapCut Cyberpunk",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputGlow = InstanceInput { SourceOp = "cyberGlow", Source = "Gain", Name = "Neon Glow", Default = 1.2, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "cyberGlow",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = ColorCorrector {
+          Inputs = {
+            ShadowsRedGain = Input { Value = 0.84, },
+            ShadowsBlueGain = Input { Value = 1.24, },
+            HighlightsRedGain = Input { Value = 1.22, },
+            HighlightsGreenGain = Input { Value = 0.88, },
+            HighlightsBlueGain = Input { Value = 1.18, },
+            MasterRGBSaturation = Input { Value = 1.28, },
+            MasterRGBContrast = Input { Value = 1.16, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 115 } },
+        },
+        cyberGlow = SoftGlow {
+          Inputs = {
+            Threshold = Input { Value = 0.48, },
+            Gain = Input { Value = 1.2, },
+            XGlowSize = Input { Value = 18, },
+            ColorScale = Input { Value = 1, },
+            RedScale = Input { Value = 1.0, },
+            GreenScale = Input { Value = 0.45, },
+            BlueScale = Input { Value = 1.0, },
+            Input = Input { SourceOp = "fxMain", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_CyberpunkNeonTint",
+}

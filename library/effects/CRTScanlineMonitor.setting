@@ -1,0 +1,39 @@
+{
+  Tools = ordered() {
+    FlowFX_CRTScanlineMonitor = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-crt-monitor",
+          Category = "Retro",
+          CapCutReference = "CapCut Old TV CRT",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputScanLines = InstanceInput { SourceOp = "fxMain", Source = "ScanLines", Name = "CRT Scanlines", Default = 0.55, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = TV {
+          Inputs = {
+            ScanLines = Input { Value = 0.55, },
+            Horizontal = Input { Value = 0.005, },
+            Noise = Input { Value = 0.14, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_CRTScanlineMonitor",
+}

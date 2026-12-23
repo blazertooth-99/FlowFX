@@ -1,0 +1,39 @@
+{
+  Tools = ordered() {
+    FlowFX_BlackWhiteNoir = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-bw-noir",
+          Category = "Stylized",
+          CapCutReference = "CapCut B&W Contrast",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputContrast = InstanceInput { SourceOp = "fxMain", Source = "MasterRGBContrast", Name = "Noir Contrast", Default = 1.32, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = ColorCorrector {
+          Inputs = {
+            MasterRGBSaturation = Input { Value = 0.0, },
+            MasterRGBContrast = Input { Value = 1.32, },
+            MasterRGBGamma = Input { Value = 0.92, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_BlackWhiteNoir",
+}

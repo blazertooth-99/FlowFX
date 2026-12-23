@@ -1,0 +1,171 @@
+{
+  Tools = ordered() {
+    FlowFX_DreamBlurDissolve = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "tr-dream-blur",
+          Category = "Blur",
+          CapCutReference = "CapCut Soft Dream Blur",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Background",
+        },
+        MainInput2 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Foreground",
+        },
+        InputIntensity = InstanceInput {
+          SourceOp = "xfMain",
+          Source = "Size",
+          Name = "Zoom Intensity",
+          Default = 1.0,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "softBlur",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        dissolveCore = Dissolve {
+          Transitions = {
+            [0] = "DFTDissolve",
+          },
+          Inputs = {
+            Mix = Input {
+              SourceOp = "AnimMix",
+              Source = "Value",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 110, 115 } },
+        },
+        AnimMix = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Sine" }, },
+            EaseOut = Input { Value = FuID { "Sine" }, },
+            EasingMethod = Input { Value = FuID { "InOut" }, },
+          },
+        },
+        xfMain = Transform {
+          Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              
+            },
+            Size = Input {
+              Value = 1.0,
+            },
+            
+            Angle = Input {
+              Value = 0.0,
+            },
+            Edges = Input { Value = 3, },
+            Input = Input {
+              SourceOp = "dissolveCore",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 280, 115 } },
+        },
+        AnimSlide = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Sine" }, },
+            EaseOut = Input { Value = FuID { "Sine" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimZoom = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Sine" }, },
+            EaseOut = Input { Value = FuID { "Sine" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = 0.000, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimAngle = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Sine" }, },
+            EaseOut = Input { Value = FuID { "Sine" }, },
+            Scale = Input { Value = 0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        softGlow = SoftGlow {
+          Inputs = {
+            Threshold = Input { Value = 0.25, },
+            Gain = Input {
+              SourceOp = "AnimGlow",
+              Source = "Value",
+            },
+            XGlowSize = Input { Value = 28, },
+            ColorScale = Input { Value = 1, },
+            RedScale = Input { Value = 1, },
+            GreenScale = Input { Value = 0.94, },
+            BlueScale = Input { Value = 0.82, },
+            Input = Input {
+              SourceOp = "xfMain",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 800, 115 } },
+        },
+        AnimGlow = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Sine" }, },
+            EaseOut = Input { Value = FuID { "Sine" }, },
+            Scale = Input { Value = 1.4, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        softBlur = Blur {
+          Inputs = {
+            XBlurSize = Input {
+              SourceOp = "AnimGauss",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "softGlow",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 1280, 115 } },
+        },
+        AnimGauss = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Sine" }, },
+            EaseOut = Input { Value = FuID { "Sine" }, },
+            Scale = Input { Value = 24, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_DreamBlurDissolve",
+}

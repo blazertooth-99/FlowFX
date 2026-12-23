@@ -1,0 +1,38 @@
+{
+  Tools = ordered() {
+    FlowFX_FisheyeWideLens = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-fisheye-wide",
+          Category = "Lens",
+          CapCutReference = "CapCut Wide Angle",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputDistortion = InstanceInput { SourceOp = "fxMain", Source = "Distortion", Name = "Fisheye Curve", Default = -0.32, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = LensDistort {
+          Inputs = {
+            Mode = Input { Value = 1, },
+            Distortion = Input { Value = -0.32, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_FisheyeWideLens",
+}

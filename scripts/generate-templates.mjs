@@ -30,6 +30,8 @@ function buildTransitionSetting(spec) {
   const blurLen = spec.blurLength ?? 0.04;
   const blurAngle = spec.blurAngle ?? 0;
   const zoomPeak = spec.zoomPeak ?? 1.0;
+  const scaleXPeak = spec.scaleXPeak ?? 1.0;
+  const scaleYPeak = spec.scaleYPeak ?? 1.0;
   const anglePeak = spec.anglePeak ?? 0;
   const slideX = spec.slideX ?? 0;
   const slideY = spec.slideY ?? 0;
@@ -39,6 +41,9 @@ function buildTransitionSetting(spec) {
   const glowTint = spec.glowTint || { r: 1.0, g: 0.94, b: 0.82 };
   const shakeAmp = spec.shakeAmp ?? 0;
   const rgbShift = spec.rgbShift ?? 0;
+  const lensDistort = spec.lensDistort ?? 0;
+  const tvTear = spec.tvTear ?? false;
+  const gaussBlur = spec.gaussBlur ?? 0;
 
   // Build optional extra nodes inside the transition chain
   const extraTools = [];
@@ -207,6 +212,101 @@ function buildTransitionSetting(spec) {
     prevNode = "rgbOffset";
   }
 
+  if (lensDistort !== 0) {
+    extraTools.push(`
+        lensWarp = LensDistort {
+          Inputs = {
+            Mode = Input { Value = 1, },
+            DistortionModel = Input { Value = 0, },
+            LensDistortionModel = Input { Value = 0, },
+            Distortion = Input {
+              SourceOp = "AnimLens",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "${prevNode}",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 1040, 115 } },
+        },
+        AnimLens = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Scale = Input { Value = ${lensDistort}, },
+            Mirror = Input { Value = 1, },
+          },
+        },`);
+    prevNode = "lensWarp";
+  }
+
+  if (tvTear) {
+    extraTools.push(`
+        tvTearNode = TV {
+          Inputs = {
+            ScanLines = Input { Value = 0.45, },
+            Horizontal = Input { Value = 0.04, },
+            Noise = Input { Value = 0.25, },
+            Blend = Input {
+              SourceOp = "AnimTear",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "${prevNode}",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 1160, 115 } },
+        },
+        AnimTear = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Expo" }, },
+            EaseOut = Input { Value = FuID { "Expo" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },`);
+    prevNode = "tvTearNode";
+  }
+
+  if (gaussBlur > 0) {
+    extraTools.push(`
+        softBlur = Blur {
+          Inputs = {
+            XBlurSize = Input {
+              SourceOp = "AnimGauss",
+              Source = "Value",
+            },
+            Input = Input {
+              SourceOp = "${prevNode}",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 1280, 115 } },
+        },
+        AnimGauss = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Sine" }, },
+            EaseOut = Input { Value = FuID { "Sine" }, },
+            Scale = Input { Value = ${gaussBlur}, },
+            Mirror = Input { Value = 1, },
+          },
+        },`);
+    prevNode = "softBlur";
+  }
+
+  const useAspectScale = scaleXPeak !== 1.0 || scaleYPeak !== 1.0;
+
   const centerExpr =
     slideX !== 0 || slideY !== 0
       ? `Expression = "Point(0.5 + (${slideX}) * AnimSlide.Value, 0.5 + (${slideY}) * AnimSlide.Value)",`
@@ -288,6 +388,9 @@ function buildTransitionSetting(spec) {
             Size = Input {
               ${sizeExpr}
             },
+            ${useAspectScale ? `UseSizeAndAspect = Input { Value = 0, },
+            XSize = Input { SourceOp = "AnimScaleX", Source = "Value", },
+            YSize = Input { SourceOp = "AnimScaleY", Source = "Value", },` : ""}
             Angle = Input {
               ${angleExpr}
             },
@@ -332,7 +435,31 @@ function buildTransitionSetting(spec) {
             Scale = Input { Value = ${anglePeak}, },
             Mirror = Input { Value = 1, },
           },
-        },${extraTools.join("")}
+        },${useAspectScale ? `
+        AnimScaleX = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "${easing}" }, },
+            EaseOut = Input { Value = FuID { "${easing}" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = ${(scaleXPeak - 1.0).toFixed(3)}, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimScaleY = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "${easing}" }, },
+            EaseOut = Input { Value = FuID { "${easing}" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = ${(scaleYPeak - 1.0).toFixed(3)}, },
+            Mirror = Input { Value = 1, },
+          },
+        },` : ""}${extraTools.join("")}
       },
     },
   },
@@ -489,6 +616,145 @@ function buildEffectSetting(spec) {
         InputBlend = InstanceInput { SourceOp = "fxMain", Source = "Blend", Name = "Negative Mix", Default = 1.0, },`;
       break;
 
+    case "fisheye":
+      innerTools = `
+        fxMain = LensDistort {
+          Inputs = {
+            Mode = Input { Value = 1, },
+            Distortion = Input { Value = -0.32, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputDistortion = InstanceInput { SourceOp = "fxMain", Source = "Distortion", Name = "Fisheye Curve", Default = -0.32, },`;
+      break;
+
+    case "vignette":
+      innerTools = `
+        vigMask = EllipseMask {
+          Inputs = {
+            Invert = Input { Value = 1, },
+            SoftEdge = Input { Value = 0.22, },
+            Width = Input { Value = 0.88, },
+            Height = Input { Value = 0.82, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 160, 210 } },
+        },
+        fxMain = BrightnessContrast {
+          Inputs = {
+            Gain = Input { Value = 0.35, },
+            EffectMask = Input { SourceOp = "vigMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputVignetteGain = InstanceInput { SourceOp = "fxMain", Source = "Gain", Name = "Edge Darkness", Default = 0.35, },`;
+      break;
+
+    case "teal_orange":
+      innerTools = `
+        fxMain = ColorCorrector {
+          Inputs = {
+            ShadowsRedGain = Input { Value = 0.86, },
+            ShadowsGreenGain = Input { Value = 1.04, },
+            ShadowsBlueGain = Input { Value = 1.14, },
+            HighlightsRedGain = Input { Value = 1.14, },
+            HighlightsGreenGain = Input { Value = 1.03, },
+            HighlightsBlueGain = Input { Value = 0.86, },
+            MasterRGBContrast = Input { Value = 1.12, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputContrast = InstanceInput { SourceOp = "fxMain", Source = "MasterRGBContrast", Name = "Contrast", Default = 1.12, },`;
+      break;
+
+    case "noir":
+      innerTools = `
+        fxMain = ColorCorrector {
+          Inputs = {
+            MasterRGBSaturation = Input { Value = 0.0, },
+            MasterRGBContrast = Input { Value = 1.32, },
+            MasterRGBGamma = Input { Value = 0.92, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputContrast = InstanceInput { SourceOp = "fxMain", Source = "MasterRGBContrast", Name = "Noir Contrast", Default = 1.32, },`;
+      break;
+
+    case "cyberpunk":
+      innerTools = `
+        fxMain = ColorCorrector {
+          Inputs = {
+            ShadowsRedGain = Input { Value = 0.84, },
+            ShadowsBlueGain = Input { Value = 1.24, },
+            HighlightsRedGain = Input { Value = 1.22, },
+            HighlightsGreenGain = Input { Value = 0.88, },
+            HighlightsBlueGain = Input { Value = 1.18, },
+            MasterRGBSaturation = Input { Value = 1.28, },
+            MasterRGBContrast = Input { Value = 1.16, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 180, 115 } },
+        },
+        cyberGlow = SoftGlow {
+          Inputs = {
+            Threshold = Input { Value = 0.48, },
+            Gain = Input { Value = 1.2, },
+            XGlowSize = Input { Value = 18, },
+            ColorScale = Input { Value = 1, },
+            RedScale = Input { Value = 1.0, },
+            GreenScale = Input { Value = 0.45, },
+            BlueScale = Input { Value = 1.0, },
+            Input = Input { SourceOp = "fxMain", Source = "Output", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 340, 115 } },
+        },`;
+      outputNode = "cyberGlow";
+      exposedInputs = `
+        InputGlow = InstanceInput { SourceOp = "cyberGlow", Source = "Gain", Name = "Neon Glow", Default = 1.2, },`;
+      break;
+
+    case "mosaic":
+      innerTools = `
+        fxMain = MosaicBlur {
+          Inputs = {
+            PixelFrequency = Input { Value = 42, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputPixelFreq = InstanceInput { SourceOp = "fxMain", Source = "PixelFrequency", Name = "Pixel Size", Default = 42, },`;
+      break;
+
+    case "crt":
+      innerTools = `
+        fxMain = TV {
+          Inputs = {
+            ScanLines = Input { Value = 0.55, },
+            Horizontal = Input { Value = 0.005, },
+            Noise = Input { Value = 0.14, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputScanLines = InstanceInput { SourceOp = "fxMain", Source = "ScanLines", Name = "CRT Scanlines", Default = 0.55, },`;
+      break;
+
+    case "sharpen":
+      innerTools = `
+        fxMain = UnsharpMask {
+          Inputs = {
+            XSize = Input { Value = 1.6, },
+            Gain = Input { Value = 1.45, },
+            Threshold = Input { Value = 0.02, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },`;
+      exposedInputs = `
+        InputGain = InstanceInput { SourceOp = "fxMain", Source = "Gain", Name = "Sharpen Amount", Default = 1.45, },`;
+      break;
+
     case "grain":
     default:
       innerTools = `
@@ -637,19 +903,43 @@ const TRANSITION_SPECS = [
   { id: "tr-shake-flash-impact", name: "Shake Flash Impact", category: "Shake", capcutReference: "CapCut Shake + Flash", defaultDurationSec: 0.35, defaultSfx: "impact-drop.wav", previewAnim: "shake-flash", easing: "Expo", shakeAmp: 0.4, flashGain: 2.2, blurLength: 0.025 },
   { id: "tr-rgb-split-glitch", name: "RGB Split Glitch", category: "Glitch", capcutReference: "CapCut Glitch / Chromatic", defaultDurationSec: 0.35, defaultSfx: "glitch-zip.wav", previewAnim: "rgb-glitch", easing: "Expo", rgbShift: 0.032, shakeAmp: 0.16, blurLength: 0.01 },
   { id: "tr-vertical-blur-cut", name: "Vertical Blur Cut", category: "Blur", capcutReference: "CapCut Vertical Blur", defaultDurationSec: 0.4, defaultSfx: "whoosh-soft.wav", previewAnim: "vertical-blur", easing: "Cubic", blurLength: 0.095, blurAngle: 90 },
+  { id: "tr-roll-cw", name: "Roll Clockwise", category: "Roll", capcutReference: "CapCut Spin / Reel Roll", defaultDurationSec: 0.45, defaultSfx: "whoosh-spin.wav", previewAnim: "roll-cw", easing: "Expo", anglePeak: -90, zoomPeak: 1.25, blurLength: 0.045, zoomBlur: true },
+  { id: "tr-roll-ccw", name: "Roll Counter-CW", category: "Roll", capcutReference: "CapCut Spin Left", defaultDurationSec: 0.45, defaultSfx: "whoosh-spin.wav", previewAnim: "roll-ccw", easing: "Expo", anglePeak: 90, zoomPeak: 1.25, blurLength: 0.045, zoomBlur: true },
+  { id: "tr-flip-h", name: "Flip Horizontal", category: "Roll", capcutReference: "CapCut Flip Cut", defaultDurationSec: 0.4, defaultSfx: "whip-02.wav", previewAnim: "flip-h", easing: "Cubic", scaleXPeak: 0.06, blurLength: 0.035, blurAngle: 0 },
+  { id: "tr-flip-v", name: "Flip Vertical", category: "Roll", capcutReference: "CapCut Vertical Flip", defaultDurationSec: 0.4, defaultSfx: "whip-02.wav", previewAnim: "flip-v", easing: "Cubic", scaleYPeak: 0.06, blurLength: 0.035, blurAngle: 90 },
+  { id: "tr-zoom-crash", name: "Zoom Crash Hard", category: "Zoom", capcutReference: "CapCut Crash Zoom", defaultDurationSec: 0.3, defaultSfx: "impact-drop.wav", previewAnim: "fast-zoom-in", easing: "Expo", zoomPeak: 2.35, shakeAmp: 0.25, blurLength: 0.075, zoomBlur: true },
+  { id: "tr-bounce-zoom", name: "Elastic Bounce Zoom", category: "Zoom", capcutReference: "CapCut Bounce Zoom", defaultDurationSec: 0.5, defaultSfx: "whoosh-soft.wav", previewAnim: "pop-title", easing: "Back", zoomPeak: 1.48, blurLength: 0.03, zoomBlur: true },
+  { id: "tr-offset-h", name: "Offset Split H", category: "Offset", capcutReference: "CapCut Offset Slide", defaultDurationSec: 0.35, defaultSfx: "whip-01.wav", previewAnim: "whip-left", easing: "Expo", slideX: 0.85, blurLength: 0.05, blurAngle: 0 },
+  { id: "tr-offset-v", name: "Offset Split V", category: "Offset", capcutReference: "CapCut Vertical Offset", defaultDurationSec: 0.35, defaultSfx: "whip-02.wav", previewAnim: "whip-up", easing: "Expo", slideY: 0.85, blurLength: 0.05, blurAngle: 90 },
+  { id: "tr-spyglass-lens", name: "Spyglass Lens Zoom", category: "Lens", capcutReference: "CapCut Lens Zoom", defaultDurationSec: 0.45, defaultSfx: "whoosh-fast.wav", previewAnim: "lens-zoom", easing: "Cubic", zoomPeak: 1.4, lensDistort: -0.55, blurLength: 0.04, zoomBlur: true },
+  { id: "tr-strobe-flicker", name: "Strobe Flicker Cut", category: "Flash", capcutReference: "CapCut Flicker", defaultDurationSec: 0.3, defaultSfx: "flash-hit.wav", previewAnim: "strobe", easing: "Expo", flashGain: 2.4, shakeAmp: 0.12, blurLength: 0 },
+  { id: "tr-cold-cyan-flash", name: "Cold Cyan Flash", category: "Flash", capcutReference: "CapCut Ice Glow Flash", defaultDurationSec: 0.45, defaultSfx: "light-riser.wav", previewAnim: "cyan-flash", easing: "Sine", flashGain: 1.0, glowGain: 2.6, glowTint: { r: 0.35, g: 0.88, b: 1.0 }, blurLength: 0.02 },
+  { id: "tr-tape-tear-vhs", name: "Tape Tear VHS", category: "Glitch", capcutReference: "CapCut Tape Tear", defaultDurationSec: 0.45, defaultSfx: "glitch-zip.wav", previewAnim: "vhs", easing: "Expo", tvTear: true, rgbShift: 0.024, blurLength: 0.01 },
+  { id: "tr-old-tv-off", name: "Old TV Shutdown", category: "Glitch", capcutReference: "CapCut Old TV Off", defaultDurationSec: 0.45, defaultSfx: "tv-off.wav", previewAnim: "tv-off", easing: "Expo", scaleYPeak: 0.04, flashGain: 2.2, tvTear: true, blurLength: 0 },
+  { id: "tr-dream-blur", name: "Dream Blur Dissolve", category: "Blur", capcutReference: "CapCut Soft Dream Blur", defaultDurationSec: 0.65, defaultSfx: "", previewAnim: "dream-blur", easing: "Sine", gaussBlur: 24, glowGain: 1.4, blurLength: 0 },
 ];
 
 const EFFECT_SPECS = [
   { id: "fx-soft-edge-glow", name: "Soft Edge Glow", category: "Glow", capcutReference: "CapCut Edge Glow / Aura", defaultDurationSec: 2.0, previewAnim: "edge-glow", effectKind: "glow", threshold: 0.32, gain: 1.75, glowSize: 24, tint: { r: 0.86, g: 0.96, b: 1.0 } },
   { id: "fx-dreamy-halation", name: "Dreamy Halation", category: "Glow", capcutReference: "CapCut Dreamy Glow", defaultDurationSec: 2.0, previewAnim: "halation", effectKind: "glow", threshold: 0.45, gain: 1.35, glowSize: 32, tint: { r: 1.0, g: 0.68, b: 0.48 } },
+  { id: "fx-neon-aura", name: "Neon Aura Glow", category: "Glow", capcutReference: "CapCut Aura 999999", defaultDurationSec: 2.5, previewAnim: "neon-aura", effectKind: "glow", threshold: 0.28, gain: 2.1, glowSize: 28, tint: { r: 0.95, g: 0.35, b: 1.0 } },
+  { id: "fx-warm-sun-flare", name: "Warm Sun Flare", category: "Glow", capcutReference: "CapCut Golden Glare", defaultDurationSec: 2.5, previewAnim: "sun-flare", effectKind: "glow", threshold: 0.38, gain: 1.9, glowSize: 40, tint: { r: 1.0, g: 0.78, b: 0.36 } },
   { id: "fx-retro-vhs", name: "Retro VHS Scanline", category: "Retro", capcutReference: "CapCut Retro VHS", defaultDurationSec: 3.0, previewAnim: "vhs", effectKind: "vhs" },
   { id: "fx-90s-dv-cam", name: "90s DV Camcorder", category: "Retro", capcutReference: "CapCut Retro DV", defaultDurationSec: 3.0, previewAnim: "dv90s", effectKind: "dv90s" },
+  { id: "fx-crt-monitor", name: "CRT Scanline Monitor", category: "Retro", capcutReference: "CapCut Old TV CRT", defaultDurationSec: 3.0, previewAnim: "vhs", effectKind: "crt" },
   { id: "fx-vertical-motion-blur", name: "Vertical Motion Blur", category: "Blur", capcutReference: "CapCut Vertical Blur", defaultDurationSec: 1.5, previewAnim: "vertical-blur", effectKind: "blur", blurType: 0, blurLength: 0.04, blurAngle: 90 },
   { id: "fx-radial-zoom-blur", name: "Radial Zoom Blur", category: "Blur", capcutReference: "CapCut Zoom Blur", defaultDurationSec: 1.5, previewAnim: "pull-in", effectKind: "blur", blurType: 2, blurLength: 0.045, blurAngle: 0 },
   { id: "fx-handheld-shake", name: "Handheld Camera Shake", category: "Shake", capcutReference: "CapCut Handheld", defaultDurationSec: 3.0, previewAnim: "shake-hit", effectKind: "shake" },
   { id: "fx-chromatic-rgb", name: "Chromatic Aberration RGB", category: "Glitch", capcutReference: "CapCut Chromatic Aberration", defaultDurationSec: 2.0, previewAnim: "rgb-glitch", effectKind: "rgb" },
-  { id: "fx-color-negative", name: "Color Negative Flash", category: "Stylized", capcutReference: "CapCut Color Negative", defaultDurationSec: 0.8, previewAnim: "negative", effectKind: "negative" },
+  { id: "fx-pixel-mosaic", name: "Pixel Mosaic Retro", category: "Glitch", capcutReference: "CapCut Mosaic Blur", defaultDurationSec: 2.0, previewAnim: "mosaic", effectKind: "mosaic" },
+  { id: "fx-fisheye-wide", name: "Fisheye Wide Lens", category: "Lens", capcutReference: "CapCut Wide Angle", defaultDurationSec: 3.0, previewAnim: "fisheye", effectKind: "fisheye" },
+  { id: "fx-cinema-vignette", name: "Cinema Vignette Dark", category: "Film", capcutReference: "CapCut Dark Vignette", defaultDurationSec: 3.0, previewAnim: "vignette", effectKind: "vignette" },
+  { id: "fx-teal-orange", name: "Teal & Orange Grade", category: "Film", capcutReference: "CapCut Cinematic Teal", defaultDurationSec: 3.0, previewAnim: "teal-orange", effectKind: "teal_orange" },
   { id: "fx-warm-film-grain", name: "Warm Film Grain", category: "Film", capcutReference: "CapCut Film Grain", defaultDurationSec: 3.0, previewAnim: "dv90s", effectKind: "grain" },
+  { id: "fx-color-negative", name: "Color Negative Flash", category: "Stylized", capcutReference: "CapCut Color Negative", defaultDurationSec: 0.8, previewAnim: "negative", effectKind: "negative" },
+  { id: "fx-bw-noir", name: "Black & White Noir", category: "Stylized", capcutReference: "CapCut B&W Contrast", defaultDurationSec: 3.0, previewAnim: "noir", effectKind: "noir" },
+  { id: "fx-cyberpunk-tint", name: "Cyberpunk Neon Tint", category: "Stylized", capcutReference: "CapCut Cyberpunk", defaultDurationSec: 3.0, previewAnim: "cyberpunk", effectKind: "cyberpunk" },
+  { id: "fx-smart-sharpen", name: "Smart Crisp Sharpen", category: "Enhance", capcutReference: "CapCut Smart Sharpen", defaultDurationSec: 3.0, previewAnim: "sharpen", effectKind: "sharpen" },
 ];
 
 const MOTION_SPECS = [

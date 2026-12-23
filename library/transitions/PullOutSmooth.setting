@@ -64,6 +64,7 @@
             Size = Input {
               SourceOp = "AnimZoom", Source = "Value",
             },
+            
             Angle = Input {
               Value = 0.0,
             },

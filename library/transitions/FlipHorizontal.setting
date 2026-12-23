@@ -1,0 +1,169 @@
+{
+  Tools = ordered() {
+    FlowFX_FlipHorizontal = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "tr-flip-h",
+          Category = "Roll",
+          CapCutReference = "CapCut Flip Cut",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Background",
+        },
+        MainInput2 = InstanceInput {
+          SourceOp = "dissolveCore",
+          Source = "Foreground",
+        },
+        InputIntensity = InstanceInput {
+          SourceOp = "xfMain",
+          Source = "Size",
+          Name = "Zoom Intensity",
+          Default = 1.0,
+        },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "dirBlur",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        dissolveCore = Dissolve {
+          Transitions = {
+            [0] = "DFTDissolve",
+          },
+          Inputs = {
+            Mix = Input {
+              SourceOp = "AnimMix",
+              Source = "Value",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 110, 115 } },
+        },
+        AnimMix = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            EasingMethod = Input { Value = FuID { "InOut" }, },
+          },
+        },
+        xfMain = Transform {
+          Inputs = {
+            Center = Input {
+              Value = { 0.5, 0.5 },
+              
+            },
+            Size = Input {
+              Value = 1.0,
+            },
+            UseSizeAndAspect = Input { Value = 0, },
+            XSize = Input { SourceOp = "AnimScaleX", Source = "Value", },
+            YSize = Input { SourceOp = "AnimScaleY", Source = "Value", },
+            Angle = Input {
+              Value = 0.0,
+            },
+            Edges = Input { Value = 3, },
+            Input = Input {
+              SourceOp = "dissolveCore",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 280, 115 } },
+        },
+        AnimSlide = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Scale = Input { Value = 1.0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimZoom = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = 0.000, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimAngle = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Scale = Input { Value = 0, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimScaleX = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = -0.940, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        AnimScaleY = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Offset = Input { Value = 1.0, },
+            Scale = Input { Value = 0.000, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+        dirBlur = DirectionalBlur {
+          Inputs = {
+            Type = Input { Value = 0, },
+            Length = Input {
+              SourceOp = "AnimBlur",
+              Source = "Value",
+            },
+            Angle = Input { Value = 0, },
+            Input = Input {
+              SourceOp = "xfMain",
+              Source = "Output",
+            },
+          },
+          ViewInfo = OperatorInfo { Pos = { 440, 115 } },
+        },
+        AnimBlur = AnimCurves {
+          CtrlWZoom = false,
+          Inputs = {
+            Source = Input { Value = FuID { "Transition" }, },
+            Curve = Input { Value = FuID { "Easing" }, },
+            EaseIn = Input { Value = FuID { "Cubic" }, },
+            EaseOut = Input { Value = FuID { "Cubic" }, },
+            Scale = Input { Value = 0.035, },
+            Mirror = Input { Value = 1, },
+          },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_FlipHorizontal",
+}

@@ -1,0 +1,44 @@
+{
+  Tools = ordered() {
+    FlowFX_WarmSunFlare = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-warm-sun-flare",
+          Category = "Glow",
+          CapCutReference = "CapCut Golden Glare",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputGlowGain = InstanceInput { SourceOp = "fxMain", Source = "Gain", Name = "Glow Intensity", Default = 1.9, },
+        InputGlowSize = InstanceInput { SourceOp = "fxMain", Source = "XGlowSize", Name = "Glow Spread", Default = 40, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = SoftGlow {
+          Inputs = {
+            Threshold = Input { Value = 0.38, },
+            Gain = Input { Value = 1.9, },
+            XGlowSize = Input { Value = 40, },
+            ColorScale = Input { Value = 1, },
+            RedScale = Input { Value = 1, },
+            GreenScale = Input { Value = 0.78, },
+            BlueScale = Input { Value = 0.36, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_WarmSunFlare",
+}

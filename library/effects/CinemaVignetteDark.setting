@@ -1,0 +1,47 @@
+{
+  Tools = ordered() {
+    FlowFX_CinemaVignetteDark = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-cinema-vignette",
+          Category = "Film",
+          CapCutReference = "CapCut Dark Vignette",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputVignetteGain = InstanceInput { SourceOp = "fxMain", Source = "Gain", Name = "Edge Darkness", Default = 0.35, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        vigMask = EllipseMask {
+          Inputs = {
+            Invert = Input { Value = 1, },
+            SoftEdge = Input { Value = 0.22, },
+            Width = Input { Value = 0.88, },
+            Height = Input { Value = 0.82, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 160, 210 } },
+        },
+        fxMain = BrightnessContrast {
+          Inputs = {
+            Gain = Input { Value = 0.35, },
+            EffectMask = Input { SourceOp = "vigMask", Source = "Mask", },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_CinemaVignetteDark",
+}

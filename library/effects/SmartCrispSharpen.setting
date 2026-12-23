@@ -1,0 +1,39 @@
+{
+  Tools = ordered() {
+    FlowFX_SmartCrispSharpen = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-smart-sharpen",
+          Category = "Enhance",
+          CapCutReference = "CapCut Smart Sharpen",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputGain = InstanceInput { SourceOp = "fxMain", Source = "Gain", Name = "Sharpen Amount", Default = 1.45, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = UnsharpMask {
+          Inputs = {
+            XSize = Input { Value = 1.6, },
+            Gain = Input { Value = 1.45, },
+            Threshold = Input { Value = 0.02, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_SmartCrispSharpen",
+}

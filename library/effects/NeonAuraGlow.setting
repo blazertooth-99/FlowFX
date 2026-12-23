@@ -1,0 +1,44 @@
+{
+  Tools = ordered() {
+    FlowFX_NeonAuraGlow = GroupOperator {
+      CtrlWZoom = false,
+      CustomData = {
+        FlowFX = {
+          Id = "fx-neon-aura",
+          Category = "Glow",
+          CapCutReference = "CapCut Aura 999999",
+        },
+      },
+      Inputs = ordered() {
+        MainInput1 = InstanceInput {
+          SourceOp = "fxMain",
+          Source = "Input",
+        },
+        InputGlowGain = InstanceInput { SourceOp = "fxMain", Source = "Gain", Name = "Glow Intensity", Default = 2.1, },
+        InputGlowSize = InstanceInput { SourceOp = "fxMain", Source = "XGlowSize", Name = "Glow Spread", Default = 28, },
+      },
+      Outputs = {
+        MainOutput1 = InstanceOutput {
+          SourceOp = "fxMain",
+          Source = "Output",
+        },
+      },
+      ViewInfo = GroupInfo { Pos = { 220, 115 } },
+      Tools = ordered() {
+        fxMain = SoftGlow {
+          Inputs = {
+            Threshold = Input { Value = 0.28, },
+            Gain = Input { Value = 2.1, },
+            XGlowSize = Input { Value = 28, },
+            ColorScale = Input { Value = 1, },
+            RedScale = Input { Value = 0.95, },
+            GreenScale = Input { Value = 0.35, },
+            BlueScale = Input { Value = 1, },
+          },
+          ViewInfo = OperatorInfo { Pos = { 240, 115 } },
+        },
+      },
+    },
+  },
+  ActiveTool = "FlowFX_NeonAuraGlow",
+}
