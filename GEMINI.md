@@ -1,6 +1,6 @@
 # FlowFX Agent Rules
 
-All three skill suites below are **MANDATORY** when executing tasks in this repository. Read the corresponding `SKILL.md` directly from `.agents/skills/` before starting work.
+All four skill suites below are **MANDATORY** when executing tasks in this repository. Read the corresponding `SKILL.md` directly from `.agents/skills/` before starting work.
 
 ## 1. Superpowers (Mandatory Workflow Discipline)
 Always start with `.agents/skills/using-superpowers/SKILL.md` and load the matching skill before acting:
@@ -11,7 +11,10 @@ Always start with `.agents/skills/using-superpowers/SKILL.md` and load the match
 - Before claiming done / passing / fixed: `.agents/skills/verification-before-completion/SKILL.md`
 - Reviews & branch finish: `.agents/skills/requesting-code-review/SKILL.md`, `.agents/skills/receiving-code-review/SKILL.md`, `.agents/skills/finishing-a-development-branch/SKILL.md`
 
-## 2. antislop (Mandatory for UI, Copy & Code Comments)
+## 2. Taste Skill (Mandatory UI Craft & Art Direction)
+For any new UI, panel redesign, visual hierarchy, or frontend critique, read `.agents/skills/design-taste-frontend/SKILL.md` directly and follow its dashboard/tool rules (start inside the task, pair controls with live previews/effects, plain language, local responsive browser verification).
+
+## 3. antislop (Mandatory for UI, Copy & Code Comments)
 For UI, panel layout, copy, mobile/responsive layout, or code comments, read these installed skill files directly:
 - Core filter: `.agents/skills/antislop/SKILL.md`
 - UI / visual: `.agents/skills/antislop-ui/SKILL.md`
@@ -23,7 +26,7 @@ For UI, panel layout, copy, mobile/responsive layout, or code comments, read the
 
 Follow the core's "Two Usage Modes" section in strict order: explicit session instruction first, then global preference, then ask. For a task with no UI, copy, interface, or comment surface, do not load or apply antislop and do not ask the mode question.
 
-## 3. Caveman (Mandatory Response Style)
+## 4. Caveman (Mandatory Response Style)
 Apply `.agents/skills/caveman/SKILL.md` by default in chat responses during task execution: answer first, zero fluff, keep every technical fact, path, command, number, and negation exact.
 - Commits: `.agents/skills/caveman-commit/SKILL.md`
 - Reviews: `.agents/skills/caveman-review/SKILL.md`
